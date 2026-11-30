@@ -1,38 +1,4 @@
-**Lecture:** Monday 16:00-19:00 · **Group:** 38, Family Budget Tracker · **Team:** 38 · **Project:** Family Budget Tracker
 
-| Student ID | GitHub | Contribution |
-|---|---|---|
-| 24B030051 | MneLEEEn | Application code: screens, business logic, security, three languages, audit log, unit tests, demo data |
-| 24B031696 | bayandiyevalibek-wq | PostgreSQL database: schema, demo data, receipts table, database documentation |
-| 24B031692 | NoName376 | Architecture and security requirements, repository setup |
-| 24B031597 | nurbolik | Testing: 31 test cases and defect reports |
-| 24B031614 | purpeetc | Requirements, use case / ER / architecture diagrams, competitor analysis and SWOT, acceptance tests |
-
-**What the system does:** a shared family budget. Every member signs in to one family workspace,
-adds income and expenses, and sees the same balance, budgets and history.
-
-**How to run:**
-
-```
-python -m pip install -r requirements.txt
-python seed_demo.py --reset
-streamlit run app.py
-```
-
-Open http://localhost:8501 · demo admin `arman@family.kz` / `Demo1234` · demo member `aigerim@family.kz` / `Demo1234`
-(Windows: `START.bat`). More details below.
-
-| Demo component | Status | Where |
-|---|---|---|
-| 5+ functions | Works | register / join, log in, add income and expense, dashboard and budgets, history and CSV export, receipts |
-| Multi-language (EN / RU / KZ) | Works | `core/i18n.py`, selector in the sidebar |
-| Search | Works | History screen, `list_transactions(search=...)` in `core/services.py` |
-| Admin panel | Works | Categories & budgets, Family members, Audit log (admin only) |
-
-Docs: [docs/ANALYSIS.md](docs/ANALYSIS.md) (aim, objectives, competitors, SWOT, diagrams) ·
-[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · [AI_USAGE.md](AI_USAGE.md)
-
----# Family Budget Tracker
 
 **Lecture:** Mon 16.00 - 19.00
 **Group:** 38
