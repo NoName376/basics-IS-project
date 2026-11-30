@@ -16,3 +16,5 @@ tools/cloudflared.exe
 
 # Test scratch space
 tests/_tmp/
+
+tests/qa/results/
