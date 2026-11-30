@@ -13,3 +13,6 @@ venv/
 
 # Tools
 tools/cloudflared.exe
+
+# Test scratch space
+tests/_tmp/

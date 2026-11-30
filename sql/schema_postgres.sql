@@ -103,3 +103,20 @@ LEFT JOIN public.transactions t
     ON t.user_id = u.id
    AND t.family_id = u.family_id
 GROUP BY u.id, u.full_name;
+
+
+-- Read-only convenience view: the same rows with the amount expressed in tenge.
+-- The table keeps integer tiyn (exact arithmetic); queries that want tenge use
+-- this view instead of multiplying by 100 by hand.
+CREATE OR REPLACE VIEW public.transactions_kzt AS
+SELECT
+    t.id,
+    t.family_id,
+    t.user_id,
+    t.category_id,
+    t.kind,
+    ROUND(t.amount_cents / 100.0, 2) AS amount_kzt,
+    t.occurred_on,
+    t.note,
+    t.created_at
+FROM public.transactions t;

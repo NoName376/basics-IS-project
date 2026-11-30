@@ -96,3 +96,17 @@ SELECT
 FROM users u
 LEFT JOIN transactions t ON t.user_id = u.id
 GROUP BY u.id, u.full_name;
+
+
+CREATE VIEW IF NOT EXISTS transactions_kzt AS
+SELECT
+    t.id,
+    t.family_id,
+    t.user_id,
+    t.category_id,
+    t.kind,
+    ROUND(t.amount_cents / 100.0, 2) AS amount_kzt,
+    t.occurred_on,
+    t.note,
+    t.created_at
+FROM transactions t;
