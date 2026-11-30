@@ -9,7 +9,9 @@ Nothing below is copied without reading and running it.
 | 24B031614 | Claude | Drawing the use case, ER and architecture diagrams, formatting `docs/REQUIREMENTS.md` and `docs/ANALYSIS.md` | Took the use cases from the real role checks in the code (`_require_admin`) and the ER diagram from `sql/schema_postgres.sql`, checked the competitor facts on the app pages |
 | 24B031614 | Claude | Checking the repository before the end-term | AI pointed out that `postgres_url.txt` with the database password was in the public repo; the file was removed and the team was asked to change the password |
 | 24B030051 | _to fill: tool_ | _to fill: what for_ | _to fill: what was checked or changed_ |
-| _ID_ | _to fill_ | _to fill_ | _to fill_ |
+| 24B031597 | DeepSeek (chat) | Draft of the automated suites `tests/qa/team_suite.py` and `tests/qa/team_extra_suite.py` — 36 acceptance cases and 26 cases for receipts, the monthly report, three languages and the duplicate guard | Rewrote every case against the real `BudgetService` API, ran both suites on several builds, dropped assertions on private helpers, replaced the temporary-folder setup that failed on my machine, and made cases print SKIP or NORUN instead of silently disappearing |
+| 24B031597 | DeepSeek (chat) | Reviewing test output and writing `docs/qa/QA_REPORT.md` and `docs/qa/Kazakh_Localisation_Report.pdf` | Every number in the reports comes from a run I did and was compared with the JSON results; I removed the invented word «тіркелгі» after review, and corrected the defect list to the findings that were actually retested |
+| 24B031597 | DeepSeek (chat) | Draft Kazakh and Russian wording and the category workbook `docs/qa/categories_kk_ru.xlsx` with `sql/category_names_kk.sql` | Kept natural Kazakh instead of calques, checked every string in the interface, confirmed that category names stay English in the database and are only translated for display, and reviewed the migration so it cannot delete rows |
 | _ID_ | _to fill_ | _to fill_ | _to fill_ |
 | _ID_ | _to fill_ | _to fill_ | _to fill_ |
 
