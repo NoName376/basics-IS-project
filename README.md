@@ -1,44 +1,67 @@
-**Lecture:** Monday 16:00-19:00 · **Group:** 38, Family Budget Tracker · **Team:** 38 · **Project:** Family Budget Tracker
 
-| Student ID | GitHub | Contribution |
+
+**Lecture:** Mon 16.00 - 19.00
+**Group:** 38
+**Team:** 38
+**Project:** Family Budget Tracker
+**Repository:** https://github.com/NoName376/basics-IS-project
+
+## Team
+
+| Student ID | GitHub username | Contribution |
 |---|---|---|
-| 24B030051 | MneLEEEn | Application code: screens, business logic, security, three languages, audit log, unit tests, demo data |
-| 24B031696 | bayandiyevalibek-wq | PostgreSQL database: schema, demo data, receipts table, database documentation |
-| 24B031692 | NoName376 | Architecture and security requirements, repository setup |
-| 24B031597 | nurbolik | Testing: 31 test cases and defect reports |
-| 24B031614 | purpeetc | Requirements, use case / ER / architecture diagrams, competitor analysis and SWOT, acceptance tests |
+| 24B030051 | MneLEEEn | Application & Development: five screens, registration and invite code, login and lockout, add transaction, business logic, database connection, history with search and CSV; three languages, admin audit panel, dashboard insights, deployment files |
+| 24B031696 | bayandiyevalibek-wq | Data & Database: schema and receipts table, cloud database, data import, storage checks |
+| 24B031597 | nurbolik | Testing, Analytics & Integration: 36 team tests, acceptance report, integration of the database and the interface |
+| 24B031614 | purpeetc | Systems Analysis & Requirements: requirements document, 12 acceptance tests, use-case and ER diagrams |
+| 24B031692 | NoName376 | Architecture & Security: password hashing, roles and access checks, repository and deployment |
 
-**What the system does:** a shared family budget. Every member signs in to one family workspace,
-adds income and expenses, and sees the same balance, budgets and history.
+## What the system does
 
-**How to run:**
+One family workspace for money. Every member signs in and records income or expenses; everyone
+sees the same balance immediately. The admin sets monthly limits per category, manages members and
+reads the audit log. The interface works in English, Russian and Kazakh.
 
+## How to run
+
+```bat
+START.bat
 ```
+
+or manually:
+
+```bat
 python -m pip install -r requirements.txt
-python seed_demo.py --reset
 streamlit run app.py
 ```
 
-Open http://localhost:8501 · demo admin `arman@family.kz` / `Demo1234` · demo member `aigerim@family.kz` / `Demo1234`
-(Windows: `START.bat`). More details below.
+The browser opens at http://localhost:8501. Without a database URL the application creates
+`data/family_budget.db` (SQLite) with the same tables, so the demo runs on any laptop.
 
-| Demo component | Status | Where |
+Demo accounts after `python seed_demo.py --reset`:
+
+| Role | E-mail | Password |
 |---|---|---|
-| 5+ functions | Works | register / join, log in, add income and expense, dashboard and budgets, history and CSV export, receipts |
-| Multi-language (EN / RU / KZ) | Works | `core/i18n.py`, selector in the sidebar |
-| Search | Works | History screen, `list_transactions(search=...)` in `core/services.py` |
-| Admin panel | Works | Categories & budgets, Family members, Audit log (admin only) |
+| Family admin | `arman@family.kz` | `Demo1234` |
+| Family member | `aigerim@family.kz` | `Demo1234` |
 
-Docs: [docs/ANALYSIS.md](docs/ANALYSIS.md) (aim, objectives, competitors, SWOT, diagrams) ·
-[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) · [AI_USAGE.md](AI_USAGE.md)
+Checks before a demo: `python -m unittest discover -s tests` (76 tests) and `python selfcheck.py`
+(10 end-to-end checks).
 
----# Family Budget Tracker
+## Demo components
 
-Information Systems team project — **Team 38**.
-Application & Development: **Akhmetshiev Arman (24B030051)**.
+| Component | Status | Where it lives |
+|---|---|---|
+| 5 or more functions | Works | Registration, login with lockout, add income/expense with receipt, category limits, history with search and CSV, monthly report, audit log, members and roles |
+| Multi-language | Works | `core/i18n.py`: English, Russian, Kazakh; switch on the login screen and in the sidebar; month names and the audit page included |
+| Search | Works | `render_history`: search by note or category together with period, type and category filters |
+| Admin panel | Works | `render_categories`, `render_members`, `render_audit`: limits, roles, audit log with filters and CSV export |
 
-A shared family budget: every member signs in to one family workspace, records income and
-expenses, and immediately sees the same balance, category budgets and history.
+## Project documents
+
+Aim, objectives, competitor analysis, SWOT: `docs/ANALYSIS.md` and `docs/REQUIREMENTS.md`.
+Diagrams: `docs/use_case_diagram.png`, `docs/er_diagram.png`, `docs/architecture.png`.
+AI usage: `AI_USAGE.md`.
 
 ---
 
