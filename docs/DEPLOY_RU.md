@@ -59,7 +59,7 @@ git push -u origin main
 3. **Advanced settings → Secrets** и вставить:
 
    ```toml
-   DATABASE_URL = "postgresql://postgres.tzguuiwwxumhhiapqtsb:Alibek2006.%2C%3F@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres"
+   DATABASE_URL = "postgresql://postgres.<PROJECT_REF>:<URL-ENCODED-PASSWORD>@<REGION>.pooler.supabase.com:5432/postgres"
    ```
 
 4. **Deploy**.
