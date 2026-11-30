@@ -20,12 +20,13 @@ balance, budgets and history at the same time.
 
 | Actor | Description |
 |---|---|
-| User (family member) | Registers or joins a family, adds income and expenses, views balance, history and statistics. |
-| Admin | The person who created the family. Can do everything a User can, plus manage categories, budget limits and members, and delete any transaction. |
+| Guest | A person without an account. Can register a new family, join a family with an invite code, or log in. |
+| Family member | Adds income and expenses, attaches receipts, views balance, history and statistics, searches, exports CSV, changes the language. |
+| Admin | The person who created the family. Can do everything a Family member can, plus manage categories, budget limits and members, view the audit log and delete any transaction. |
 
-Admin is connected to User with a generalization arrow (see the diagram below).
+Admin is connected to Family member with a generalization arrow (see the diagram below).
 
-## 4. Use case diagram
+## 4. Use case diagram (version 3, three actors)
 
 ![Use case diagram](use_case_diagram.png)
 
@@ -37,7 +38,8 @@ Admin is connected to User with a generalization arrow (see the diagram below).
 | FR-02 | The system shall let a user add an income or an expense with type, amount, category, date and an optional note. |
 | FR-03 | The system shall calculate and show the balance, the monthly summary and the status of category budgets. |
 | FR-04 | The system shall show the transaction history with filters and search, newest first. |
-| FR-05 | Only the admin shall manage categories, budget limits and members. |
+| FR-05 | Only the admin shall manage categories, budget limits and members, and see the audit log. |
+| FR-06 | The system shall show the interface in English, Russian or Kazakh, chosen by the user. |
 
 ## 6. Business rules
 
