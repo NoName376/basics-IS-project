@@ -1,0 +1,248 @@
+{
+  "build": "team v1.8 (23.11) — receipts, report, ru/kk",
+  "app_dir": "C:\\Users\\abunu\\Documents\\deepseek-harness\\default-workspace\\repo",
+  "results": [
+    {
+      "id": "TC-X-01",
+      "suite": "Receipts",
+      "prio": "High",
+      "scenario": "Attach a PDF receipt to an expense",
+      "expected": "One receipts row with type, size and a link to the transaction",
+      "status": "PASS",
+      "actual": "receipt_id=1, rows=1, meta={'id': 1, 'transaction_id': 1, 'family_id': 1, 'uploaded_by': 1, 'original_name': 'receipt.pdf', 'stored_name': 'data/receipts/e532b50cc64c4686a3464aeab045395b.pdf', 'content_type': 'application/pdf', 'file_size': 1024, 'created_at': '2026-11-30 12:48:41'}"
+    },
+    {
+      "id": "TC-X-02",
+      "suite": "Receipts",
+      "prio": "High",
+      "scenario": "Attach a text file as a receipt",
+      "expected": "Rejected: only JPEG/PNG/PDF",
+      "status": "PASS",
+      "actual": "ValidationError: A receipt must be a JPEG, PNG or PDF file."
+    },
+    {
+      "id": "TC-X-03",
+      "suite": "Receipts",
+      "prio": "Medium",
+      "scenario": "Attach an empty file",
+      "expected": "Rejected: the file is empty",
+      "status": "PASS",
+      "actual": "ValidationError: The receipt file is empty."
+    },
+    {
+      "id": "TC-X-04",
+      "suite": "Receipts",
+      "prio": "High",
+      "scenario": "Attach a file larger than 10 MB",
+      "expected": "Rejected: 10 MB limit",
+      "status": "PASS",
+      "actual": "ValidationError: A receipt must be smaller than 10 MB."
+    },
+    {
+      "id": "TC-X-05",
+      "suite": "Receipts",
+      "prio": "Low",
+      "scenario": "Attach a file with a 300-character name",
+      "expected": "Rejected: file name too long",
+      "status": "PASS",
+      "actual": "ValidationError: The file name is too long."
+    },
+    {
+      "id": "TC-X-06",
+      "suite": "Receipts",
+      "prio": "High",
+      "scenario": "Attach a receipt to an income row",
+      "expected": "Rejected: receipts belong to expenses",
+      "status": "PASS",
+      "actual": "ValidationError: A receipt can only be attached to an expense."
+    },
+    {
+      "id": "TC-X-07",
+      "suite": "Receipts",
+      "prio": "Critical",
+      "scenario": "Member attaches a receipt to another member's expense",
+      "expected": "Rejected: only the owner or an admin",
+      "status": "PASS",
+      "actual": "ValidationError: You can attach a receipt only to your own expense."
+    },
+    {
+      "id": "TC-X-08",
+      "suite": "Receipts",
+      "prio": "Critical",
+      "scenario": "Attach a receipt to a transaction of another family",
+      "expected": "Rejected: transaction not in your family",
+      "status": "PASS",
+      "actual": "NotFound: Transaction not found in your family."
+    },
+    {
+      "id": "TC-X-09",
+      "suite": "Receipts",
+      "prio": "Medium",
+      "scenario": "Read the history after attaching a receipt",
+      "expected": "The row is marked as having a receipt",
+      "status": "PASS",
+      "actual": "has_receipt=1"
+    },
+    {
+      "id": "TC-X-10",
+      "suite": "Report",
+      "prio": "High",
+      "scenario": "Download the monthly CSV report",
+      "expected": "UTF-8 BOM and a report title on the first line",
+      "status": "PASS",
+      "actual": "bom=b'\\xef\\xbb\\xbf', first_line='Family Budget Tracker — monthly report'"
+    },
+    {
+      "id": "TC-X-11",
+      "suite": "Report",
+      "prio": "High",
+      "scenario": "Compare the CSV totals with the month summary",
+      "expected": "Income, expense and balance match the summary",
+      "status": "PASS",
+      "actual": "csv=30000.00/2500.00, summary=30000.0/2500.0"
+    },
+    {
+      "id": "TC-X-12",
+      "suite": "Report",
+      "prio": "Medium",
+      "scenario": "Check the category block of the report",
+      "expected": "A category row for every expense budget",
+      "status": "PASS",
+      "actual": "header=['Category', 'Limit, KZT', 'Spent, KZT', 'Left, KZT', 'Used %', 'Status'], rows=8"
+    },
+    {
+      "id": "TC-X-13",
+      "suite": "Locale",
+      "prio": "High",
+      "scenario": "Check the translation dictionary for ru and kk",
+      "expected": "No missing keys in any of the three languages",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-14",
+      "suite": "Locale",
+      "prio": "High",
+      "scenario": "Compare placeholders across the three languages",
+      "expected": "Every key uses the same {placeholders} in en, ru and kk",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-15",
+      "suite": "Locale",
+      "prio": "Medium",
+      "scenario": "Request an unknown language and an unknown key",
+      "expected": "Falls back to English and to the key, no exception",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-16",
+      "suite": "Locale",
+      "prio": "Critical",
+      "scenario": "Switch the interface language and re-read the month",
+      "expected": "The stored numbers are identical, only the labels change",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-17",
+      "suite": "Locale",
+      "prio": "High",
+      "scenario": "Write a Kazakh category and export the CSV report",
+      "expected": "UTF-8 BOM and the Kazakh letters survive the round trip",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-18",
+      "suite": "Locale",
+      "prio": "Critical",
+      "scenario": "Switch language and read the category list",
+      "expected": "Interface labels change, category names stay as the family wrote them",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-19",
+      "suite": "Locale",
+      "prio": "High",
+      "scenario": "Translate every message raised by the service layer",
+      "expected": "Every message has ru and kk text in the right alphabet",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-20",
+      "suite": "Locale",
+      "prio": "High",
+      "scenario": "Translate a message with data: Category \"Питомцы\" already exists.",
+      "expected": "The category name survives translation",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-21",
+      "suite": "Locale",
+      "prio": "High",
+      "scenario": "Export the monthly report in en, ru and kk",
+      "expected": "Headers are translated, the numbers are identical",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-22",
+      "suite": "Locale",
+      "prio": "High",
+      "scenario": "Check the labels from the screenshot: members, roles, buttons, receipt column",
+      "expected": "All 16 labels have Russian and Kazakh text",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-23",
+      "suite": "Locale",
+      "prio": "High",
+      "scenario": "Read month names in the picker, the heading and the report",
+      "expected": "Ноябрь 2026 / Қараша 2026 and the Kazakh short form",
+      "status": "SKIP",
+      "actual": "core/i18n_ui.py is not in this build yet"
+    },
+    {
+      "id": "TC-X-24",
+      "suite": "Feature",
+      "prio": "Critical",
+      "scenario": "Save the same expense twice by accident",
+      "expected": "The second save is refused as a duplicate, one row in the database",
+      "status": "SKIP",
+      "actual": "duplicate guard is not merged into this build yet"
+    },
+    {
+      "id": "TC-X-25",
+      "suite": "Feature",
+      "prio": "High",
+      "scenario": "Confirm that a real second purchase may be saved",
+      "expected": "allow_duplicate=True saves the row",
+      "status": "SKIP",
+      "actual": "duplicate guard is not merged into this build yet"
+    },
+    {
+      "id": "TC-X-26",
+      "suite": "Feature",
+      "prio": "Medium",
+      "scenario": "Save a different amount on the same day",
+      "expected": "Not treated as a duplicate",
+      "status": "SKIP",
+      "actual": "duplicate guard is not merged into this build yet"
+    }
+  ],
+  "summary": {
+    "total": 26,
+    "pass": 12,
+    "fail": 0,
+    "skip": 14,
+    "pass_rate": 46.2
+  },
+  "today": "2026-11-30"
+}

@@ -1,0 +1,355 @@
+{
+  "build": "team v1.8 (23.11) — Family_Budget_Tracker_Arman",
+  "app_dir": "C:\\Users\\abunu\\Documents\\deepseek-harness\\default-workspace\\repo",
+  "results": [
+    {
+      "id": "TC-T-01",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Add a valid expense (Food, 2 500.00, 2026-10-12) through the team service",
+      "expected": "Record saved, October expense = 5 000.00",
+      "status": "PASS",
+      "actual": "id=3, October expense=500000 cents"
+    },
+    {
+      "id": "TC-T-02",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Save an expense with an empty amount",
+      "expected": "Rejected: amount is required",
+      "status": "PASS",
+      "actual": "ValidationError: Amount is required."
+    },
+    {
+      "id": "TC-T-03",
+      "suite": "Functional",
+      "prio": "Critical",
+      "scenario": "Save an expense with a negative amount (-500.00)",
+      "expected": "Rejected by the rule",
+      "status": "PASS",
+      "actual": "ValidationError: Amount must be a positive number with up to 2 decimals, e.g. 2500.00"
+    },
+    {
+      "id": "TC-T-04",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Save an expense with amount = 0",
+      "expected": "Rejected: greater than zero",
+      "status": "PASS",
+      "actual": "ValidationError: Amount is required."
+    },
+    {
+      "id": "TC-T-05",
+      "suite": "Functional",
+      "prio": "Medium",
+      "scenario": "Save an expense with a non-numeric amount ('two thousand')",
+      "expected": "Rejected with a readable message",
+      "status": "PASS",
+      "actual": "ValidationError: Amount must be a positive number with up to 2 decimals, e.g. 2500.00"
+    },
+    {
+      "id": "TC-T-06",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Save an expense dated in the future",
+      "expected": "Rejected: date cannot be in the future",
+      "status": "PASS",
+      "actual": "ValidationError: The date cannot be in the future."
+    },
+    {
+      "id": "TC-T-07",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Save an expense with a non-ISO date (10/10/2026)",
+      "expected": "Rejected: use YYYY-MM-DD",
+      "status": "PASS",
+      "actual": "ValidationError: Use the format YYYY-MM-DD, e.g. 2026-10-10."
+    },
+    {
+      "id": "TC-T-08",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Save an expense with an archived (unapproved) category",
+      "expected": "Rejected: choose from the family list",
+      "status": "PASS",
+      "actual": "ValidationError: Choose a category from your family list."
+    },
+    {
+      "id": "TC-T-09",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Save an expense with a category id that does not exist",
+      "expected": "Rejected, nothing stored",
+      "status": "PASS",
+      "actual": "ValidationError: Choose a category from your family list."
+    },
+    {
+      "id": "TC-T-10",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Save 12 345.67 and read the stored value",
+      "expected": "Stored as exactly 1 234 567 cents",
+      "status": "PASS",
+      "actual": "stored=1234567 cents"
+    },
+    {
+      "id": "TC-T-11",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Add freelance income (30 000.00) and read the month",
+      "expected": "October income = 360 000.00",
+      "status": "PASS",
+      "actual": "income=36000000 cents"
+    },
+    {
+      "id": "TC-T-12",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Open the October summary",
+      "expected": "Balance = income − expense = 327 500.00",
+      "status": "PASS",
+      "actual": "income=33000000, expense=250000, balance=32750000"
+    },
+    {
+      "id": "TC-T-13",
+      "suite": "Functional",
+      "prio": "Medium",
+      "scenario": "Open the category breakdown",
+      "expected": "Category totals equal income + expense, all named",
+      "status": "PASS",
+      "actual": "breakdown=33250000, summary=33250000, rows=2"
+    },
+    {
+      "id": "TC-T-14",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Save three expenses of 0.10 and read the total",
+      "expected": "Total is exactly 250 030 cents",
+      "status": "PASS",
+      "actual": "expense=250030 cents (expected 250030)"
+    },
+    {
+      "id": "TC-T-15",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Attempt an invalid save and count the rows",
+      "expected": "No row written",
+      "status": "PASS",
+      "actual": "rows 2 -> 2"
+    },
+    {
+      "id": "TC-T-16",
+      "suite": "Integration",
+      "prio": "High",
+      "scenario": "Save through the app, read the row with raw SQL",
+      "expected": "Stored amount = 123 456 cents",
+      "status": "PASS",
+      "actual": "raw row={'amount_cents': 123456, 'kind': 'expense'}"
+    },
+    {
+      "id": "TC-T-17",
+      "suite": "Integration",
+      "prio": "Critical",
+      "scenario": "Write a negative amount directly to the database",
+      "expected": "CHECK constraint rejects it",
+      "status": "PASS",
+      "actual": "database rejected the row: IntegrityError"
+    },
+    {
+      "id": "TC-T-18",
+      "suite": "Integration",
+      "prio": "Critical",
+      "scenario": "Register a second account with an existing e-mail (different case)",
+      "expected": "Rejected and still one user",
+      "status": "PASS",
+      "actual": "ConflictError: An account with this e-mail already exists. Please sign in instead., users with that e-mail=1"
+    },
+    {
+      "id": "TC-T-19",
+      "suite": "Integration",
+      "prio": "High",
+      "scenario": "Insert a transaction with a non-existent category_id",
+      "expected": "Foreign key rejects it",
+      "status": "PASS",
+      "actual": "foreign key rejected the row: IntegrityError"
+    },
+    {
+      "id": "TC-T-20",
+      "suite": "Integration",
+      "prio": "High",
+      "scenario": "Join transactions to categories after a rejected attempt",
+      "expected": "No row without a category",
+      "status": "PASS",
+      "actual": "rows without a category: 0"
+    },
+    {
+      "id": "TC-T-21",
+      "suite": "Integration",
+      "prio": "High",
+      "scenario": "Compare the service summary with an independent SQL aggregate",
+      "expected": "Identical totals",
+      "status": "PASS",
+      "actual": "service=33000000/760000, sql={'expense': 760000, 'income': 33000000}"
+    },
+    {
+      "id": "TC-T-22",
+      "suite": "Integration",
+      "prio": "High",
+      "scenario": "Save, open a second connection to the same file, read the row",
+      "expected": "Row survives the restart",
+      "status": "PASS",
+      "actual": "rows after reopening the file: 1"
+    },
+    {
+      "id": "TC-T-23",
+      "suite": "Integration",
+      "prio": "Medium",
+      "scenario": "Save a September record and open both months",
+      "expected": "Each month shows only its own expense",
+      "status": "PASS",
+      "actual": "September=150000 cents, October=250000 cents"
+    },
+    {
+      "id": "TC-T-24",
+      "suite": "Integration",
+      "prio": "Medium",
+      "scenario": "Save a note with Cyrillic text and read it back",
+      "expected": "Note stored unchanged",
+      "status": "PASS",
+      "actual": "note read back='Магнум, продукты на неделю'"
+    },
+    {
+      "id": "TC-T-25",
+      "suite": "Integration",
+      "prio": "High",
+      "scenario": "Insert an orphan row inside a transaction, then roll back",
+      "expected": "No orphan remains",
+      "status": "PASS",
+      "actual": "IntegrityError, orphans after rollback=0"
+    },
+    {
+      "id": "TC-T-26",
+      "suite": "Integration",
+      "prio": "Medium",
+      "scenario": "Store dates and check every stored value",
+      "expected": "All dates are YYYY-MM-DD",
+      "status": "PASS",
+      "actual": "non-ISO dates stored: 0"
+    },
+    {
+      "id": "TC-T-27",
+      "suite": "Integration",
+      "prio": "High",
+      "scenario": "A second family writes an expense; read the first family's month",
+      "expected": "Families are isolated: 2 500.00 only",
+      "status": "PASS",
+      "actual": "first family expense=250000 cents (other family wrote 999999.00)"
+    },
+    {
+      "id": "TC-T-28",
+      "suite": "Integration",
+      "prio": "High",
+      "scenario": "Read the signed-in user object and the stored password",
+      "expected": "No hash leaves the service",
+      "status": "PASS",
+      "actual": "keys=['created_at', 'email', 'family_id', 'full_name', 'id']..., hash prefix=pbkdf2_sha256$"
+    },
+    {
+      "id": "TC-T-29",
+      "suite": "Integration",
+      "prio": "High",
+      "scenario": "Deactivate a member, then write with their stale session object",
+      "expected": "The write is refused (defence in depth)",
+      "status": "PASS",
+      "actual": "AccessDenied: This account has been deactivated. Ask the family admin., rows written by the deactivated member=0"
+    },
+    {
+      "id": "TC-T-30",
+      "suite": "UAT",
+      "prio": "High",
+      "scenario": "Admin signs in and reads the dashboard",
+      "expected": "Five screens and the DB balance on screen",
+      "status": "NORUN",
+      "actual": "UI run not executed"
+    },
+    {
+      "id": "TC-T-31",
+      "suite": "UAT",
+      "prio": "Medium",
+      "scenario": "Admin types a negative amount and reads the error",
+      "expected": "Readable rule message, nothing saved",
+      "status": "NORUN",
+      "actual": "UI run not executed"
+    },
+    {
+      "id": "TC-T-32",
+      "suite": "UAT",
+      "prio": "High",
+      "scenario": "Admin saves 12 000.00 and checks history and dashboard",
+      "expected": "One new row, shown in history, balance drops",
+      "status": "NORUN",
+      "actual": "UI run not executed"
+    },
+    {
+      "id": "TC-T-33",
+      "suite": "UAT",
+      "prio": "Medium",
+      "scenario": "Member opens the budget page",
+      "expected": "Read-only, no admin buttons",
+      "status": "NORUN",
+      "actual": "UI run not executed"
+    },
+    {
+      "id": "TC-T-34",
+      "suite": "UAT",
+      "prio": "Critical",
+      "scenario": "Member tries to delete the admin's expense",
+      "expected": "Refused, row still exists",
+      "status": "PASS",
+      "actual": "AccessDenied: You can delete only your own transactions., row still present=1"
+    },
+    {
+      "id": "TC-T-35",
+      "suite": "UAT",
+      "prio": "High",
+      "scenario": "Wrong password on the sign-in form",
+      "expected": "Refused with a message",
+      "status": "NORUN",
+      "actual": "UI run not executed"
+    },
+    {
+      "id": "TC-T-36",
+      "suite": "Functional",
+      "prio": "High",
+      "scenario": "Read the transaction codes of five new expenses",
+      "expected": "Five unique codes in the format TX-000123, generated by the system",
+      "status": "PASS",
+      "actual": "codes=['TX-000007', 'TX-000006', 'TX-000005']... unique=5, format TX-000123"
+    }
+  ],
+  "summary": {
+    "total": 36,
+    "pass": 31,
+    "fail": 0,
+    "norun": 5,
+    "by_suite": {
+      "Functional": {
+        "total": 16,
+        "pass": 16,
+        "fail": 0
+      },
+      "Integration": {
+        "total": 14,
+        "pass": 14,
+        "fail": 0
+      },
+      "UAT": {
+        "total": 6,
+        "pass": 1,
+        "fail": 0
+      }
+    },
+    "pass_rate": 86.1
+  },
+  "today": "2026-11-02"
+}

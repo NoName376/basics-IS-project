@@ -4,8 +4,8 @@ Automated acceptance and new-feature tests written by **Abu Nurbol (24B031597)**
 role: Testing, Analytics & Integration.
 
 Both files create a **fresh SQLite database for every case** and call the public
-`BudgetService` API — the same methods the Streamlit screens call. Nothing in the
-repository is modified by a test run.
+`BudgetService` API — the same methods the Streamlit screens call. A test run does
+not modify the repository.
 
 ## What is checked
 
@@ -17,28 +17,36 @@ repository is modified by a test run.
 ## How to run
 
 ```bat
+python -m pip install -r requirements.txt
+python -m pip install streamlit pandas
 cd tests\qa
 python team_suite.py
 python team_extra_suite.py
 ```
 
-Expected on the current build: `36/36` and `26/26`. Results are written to
-`tests/qa/results/*.json` and the exit code is non-zero when a case fails, so the
-suite can be used in CI.
+## Expected numbers, and why they can differ
 
-## Requirements
+| Environment | Acceptance | Features |
+|---|---|---|
+| Full build, with `streamlit` installed | 36/36 PASS | 26/26 PASS |
+| Repository, without `streamlit` | 31/36 PASS, 5 cases **NORUN** ("UI run not executed") | 12/26 PASS, 14 **SKIP** |
 
-* Python 3.11+ and the project requirements (`pip install -r requirements.txt`).
-* `team_extra_suite.py` imports `core/i18n_ui.py` — the extended translation
-  catalogue (table headers, months, service messages, report lines). If that file
-  is not in the build, the language cases cannot run.
+The five UI cases drive the real Streamlit app through `streamlit.testing.v1.AppTest`;
+without the package they are reported as NORUN instead of failing silently.
+
+`team_extra_suite.py` skips two groups honestly when the build does not have them yet:
+
+* `TC-X-13 … TC-X-23` — languages, need `core/i18n_ui.py` (extended catalogue);
+* `TC-X-24 … TC-X-26` — duplicate guard, need `allow_duplicate` in `add_transaction`.
+
+A skip prints its reason, so nobody can mistake it for a pass.
 
 ## Where the numbers come from
 
-Every case prints one line: id, suite, PASS/FAIL and the measured value.
-The JSON file keeps the same data for the report, for example:
+Each case prints one line: id, suite, status and the measured value. The JSON in
+`results/` keeps the same data for the report:
 
 ```
 TC-T-14  Functional   PASS   Save three expenses of 0.10 and read the total
-TC-X-24  Feature      PASS   Save the same expense twice by accident
+TC-X-24  Feature      SKIP   duplicate guard is not merged into this build yet
 ```
