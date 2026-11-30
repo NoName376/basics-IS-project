@@ -141,6 +141,8 @@ class AcceptanceTests(unittest.TestCase):
         history = self.svc.list_transactions(user["family_id"])
         self.assertEqual(len(history), 2)
         self.assertEqual(history[0]["kind"], "income")  # newest first
+        self.assertEqual(history[0]["amount_cents"], 300_000 * 100)
+        self.assertEqual(history[1]["amount_cents"], 12_000 * 100)
         self.assertEqual(history[1]["category"], "Food")
         self.assertEqual(history[1]["member"], "Ali Akimbay")
 
