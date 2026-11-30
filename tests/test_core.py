@@ -21,7 +21,7 @@ TMP_ROOT = Path(__file__).resolve().parent / "_tmp"
 
 from core.db import Database
 from core.export import transactions_to_csv
-from core.i18n import LANGUAGES, TRANSLATIONS, missing_keys, month_label, t
+from core.i18n import LANGUAGES, TRANSLATIONS, missing_keys, month_label, placeholder_mismatches, t
 from core.insights import build_insights
 from core.presentation import budget_rows_html, trend_html
 from core.report import monthly_report_csv
@@ -478,6 +478,22 @@ class TestI18n(unittest.TestCase):
         params = {"percent": 1, "prev": "x", "diff": "y"}
         for language in LANGUAGES:
             t("insight.mom_up", language, **params)  # must not raise
+
+
+    def test_placeholders_match_across_languages(self):
+        """A translation that loses {amount} would print a sentence without the number."""
+        self.assertEqual(placeholder_mismatches(), {})
+
+    def test_placeholder_mismatch_is_detected(self):
+        import core.i18n as i18n
+
+        key = "insight.mom_up"
+        original = i18n.TRANSLATIONS[key]["kk"]
+        i18n.TRANSLATIONS[key]["kk"] = "Шығыстар жоғары"
+        try:
+            self.assertIn(key, i18n.placeholder_mismatches())
+        finally:
+            i18n.TRANSLATIONS[key]["kk"] = original
 
 
 class TestInsights(BaseCase):

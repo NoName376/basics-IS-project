@@ -7,6 +7,7 @@ falls back to English, so adding a language never breaks a screen.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 LANGUAGES: dict[str, str] = {
@@ -15,6 +16,7 @@ LANGUAGES: dict[str, str] = {
     "kk": "Қазақша",
 }
 DEFAULT_LANGUAGE = "en"
+_PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 TRANSLATIONS: dict[str, dict[str, str]] = {
     # ---- navigation and shell
@@ -376,3 +378,24 @@ def t(key: str, language: str = DEFAULT_LANGUAGE, **params: Any) -> str:
 def missing_keys(language: str) -> list[str]:
     """Keys without a translation - used by the test suite."""
     return [key for key, entry in TRANSLATIONS.items() if language not in entry or not entry[language].strip()]
+
+
+def placeholders(text: str) -> set[str]:
+    """The {names} a sentence expects, for example {'amount', 'category'}."""
+    return set(_PLACEHOLDER.findall(text))
+
+
+def placeholder_mismatches() -> dict[str, list[str]]:
+    """Translations whose placeholders differ from English.
+
+    A translation that forgot {amount} renders a sentence with a number
+    missing, and nothing crashes - so the check lives here and runs in the
+    test suite. English is the reference because it is the fallback language.
+    """
+    result: dict[str, list[str]] = {}
+    for key, entry in TRANSLATIONS.items():
+        expected = placeholders(entry.get(DEFAULT_LANGUAGE, ""))
+        wrong = [language for language, text in entry.items() if placeholders(text) != expected]
+        if wrong:
+            result[key] = wrong
+    return result
