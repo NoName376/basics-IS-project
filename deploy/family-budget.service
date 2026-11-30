@@ -1,0 +1,21 @@
+[Unit]
+Description=Family Budget Tracker (Streamlit)
+After=network.target
+
+[Service]
+Type=simple
+User=fbt
+Group=fbt
+WorkingDirectory=/opt/fbt
+
+# The connection string lives outside the unit file, in a 600-permission file:
+#   DATABASE_URL=postgresql://...
+EnvironmentFile=/opt/fbt/.env
+Environment="FBT_CURRENCY=KZT"
+
+ExecStart=/opt/fbt/.venv/bin/streamlit run app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true --browser.gatherUsageStats false
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

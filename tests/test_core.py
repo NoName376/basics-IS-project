@@ -6,10 +6,12 @@ Run:
 
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 import unittest
 import uuid
+from unittest import mock
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -19,6 +21,8 @@ TMP_ROOT = Path(__file__).resolve().parent / "_tmp"
 
 from core.db import Database
 from core.export import transactions_to_csv
+from core.i18n import LANGUAGES, TRANSLATIONS, missing_keys, month_label, t
+from core.insights import build_insights
 from core.presentation import budget_rows_html, trend_html
 from core.report import monthly_report_csv
 from core.security import hash_password, is_valid_email, normalize_email, verify_password
@@ -395,6 +399,173 @@ class TestReport(BaseCase):
         budgets = self.svc.budget_status(self.admin["family_id"], date.today().year, date.today().month)
         text = monthly_report_csv(month, budgets, "KZT").decode("utf-8-sig")
         self.assertIn("over limit", text)
+
+
+class TestReceiptAccess(BaseCase):
+    """F-4 and F-5: the rules that came with Alibek's receipt module."""
+
+    def setUp(self):
+        super().setUp()
+        family = self.svc.get_family(self.admin["family_id"])
+        self.member = self.svc.join_family(family["invite_code"], "Member", "member@test.kz", "Secret123")
+
+    def _expense(self, actor=None):
+        actor = actor or self.admin
+        return self.svc.add_transaction(actor, "expense", 1000, self.cats["Food"]["id"], date.today())
+
+    def test_receipt_on_income_is_rejected(self):
+        income = self.svc.add_transaction(
+            self.admin, "income", 1000, self.cats["Salary"]["id"], date.today()
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            self.svc.add_receipt(self.admin, income, "r.jpg", "data/receipts/r.jpg", "image/jpeg", 1024)
+        self.assertIn("expense", ctx.exception.message.lower())
+        self.assertEqual(self.svc.receipts_for(self.admin["family_id"], income), [])
+
+    def test_member_cannot_attach_to_foreign_expense(self):
+        admin_expense = self._expense()
+        with self.assertRaises(ValidationError) as ctx:
+            self.svc.add_receipt(
+                self.member, admin_expense, "r.jpg", "data/receipts/r.jpg", "image/jpeg", 1024
+            )
+        self.assertIn("own expense", ctx.exception.message.lower())
+        self.assertEqual(self.svc.receipts_for(self.admin["family_id"], admin_expense), [])
+
+    def test_member_can_attach_to_own_expense(self):
+        own = self._expense(self.member)
+        receipt_id = self.svc.add_receipt(
+            self.member, own, "r.jpg", "data/receipts/r.jpg", "image/jpeg", 1024
+        )
+        self.assertGreater(receipt_id, 0)
+
+    def test_admin_can_attach_to_member_expense(self):
+        member_expense = self._expense(self.member)
+        receipt_id = self.svc.add_receipt(
+            self.admin, member_expense, "r.jpg", "data/receipts/r.jpg", "image/jpeg", 1024
+        )
+        self.assertGreater(receipt_id, 0)
+
+    def test_check_receipt_target_allows_pre_validation(self):
+        expense = self._expense()
+        row = self.svc.check_receipt_target(self.admin, expense)
+        self.assertEqual(row["kind"], "expense")
+
+
+class TestI18n(unittest.TestCase):
+    def test_every_key_has_all_three_languages(self):
+        for language in LANGUAGES:
+            self.assertEqual(missing_keys(language), [], f"{language} misses keys")
+
+    def test_translation_and_fallback(self):
+        self.assertEqual(t("dash.income", "ru"), "Доходы")
+        self.assertEqual(t("dash.income", "kk"), "Кірістер")
+        self.assertEqual(t("dash.income", "en"), "Income")
+        self.assertEqual(t("unknown.key", "ru"), "unknown.key")
+
+    def test_month_names_are_localised(self):
+        self.assertEqual(month_label(2026, 1, "en"), "January 2026")
+        self.assertEqual(month_label(2026, 11, "ru"), "Ноябрь 2026")
+        self.assertEqual(month_label(2026, 3, "kk"), "Наурыз 2026")
+        self.assertEqual(month_label(2026, 12, "xx"), "December 2026")
+
+    def test_placeholders_are_substituted(self):
+        text = t("insight.mom_up", "ru", percent=12, prev="10.2026", diff="1 000.00 KZT")
+        self.assertIn("12", text)
+        self.assertIn("10.2026", text)
+        self.assertIn("1 000.00", text)
+
+    def test_same_placeholders_in_all_languages(self):
+        params = {"percent": 1, "prev": "x", "diff": "y"}
+        for language in LANGUAGES:
+            t("insight.mom_up", language, **params)  # must not raise
+
+
+class TestInsights(BaseCase):
+    def test_rich_month_gives_several_insights(self):
+        self.add("Salary", 300_000, kind="income")
+        self.add("Food", 10_000)
+        self.add("Food", 12_000)
+        self.add("Food", 11_000)
+        self.add("Food", 90_000)  # far above the median -> unusual
+        self.add("Transport", 5_000)
+        insights = build_insights(self.svc, self.admin["family_id"], date.today().year, date.today().month)
+        keys = {item["key"] for item in insights}
+        self.assertIn("insight.top_category", keys)
+        self.assertIn("insight.unusual", keys)
+        self.assertIn("insight.forecast_ok", keys)
+
+    def test_empty_month_explains_itself(self):
+        insights = build_insights(self.svc, self.admin["family_id"], 2020, 1)
+        self.assertEqual(insights[0]["key"], "insight.no_data")
+
+    def test_insight_text_renders_in_every_language(self):
+        self.add("Salary", 100_000, kind="income")
+        self.add("Food", 40_000)
+        insights = build_insights(self.svc, self.admin["family_id"], date.today().year, date.today().month)
+        for item in insights:
+            for language in LANGUAGES:
+                text = t(item["key"], language, **item["params"])
+                self.assertNotIn("{", text)
+
+
+class TestConfig(unittest.TestCase):
+    def test_connection_is_read_from_env_first(self):
+        import core.config as config
+
+        old_file = config.URL_FILE
+        config.URL_FILE = TMP_ROOT / "postgres_url.txt"
+        try:
+            config.URL_FILE.write_text("postgresql://from-file", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"DATABASE_URL": "postgresql://from-env"}):
+                self.assertEqual(config.load_settings().database_url, "postgresql://from-env")
+            os.environ.pop("DATABASE_URL", None)
+            self.assertEqual(config.load_settings().database_url, "postgresql://from-file")
+        finally:
+            config.URL_FILE = old_file
+            os.environ.pop("DATABASE_URL", None)
+
+
+class TestAudit(BaseCase):
+    def member_user(self) -> dict:
+        family = self.svc.get_family(self.admin["family_id"])
+        return self.svc.join_family(
+            family["invite_code"], "Test Member", f"member_{uuid.uuid4().hex[:6]}@test.kz", "Secret123"
+        )
+
+    def test_writes_are_recorded_with_the_author(self):
+        transaction_id = self.add("Food", 10_000)
+        actions = {row["action"] for row in self.svc.list_audit(self.admin)}
+        self.assertIn("transaction.create", actions)
+        created = next(row for row in self.svc.list_audit(self.admin) if row["action"] == "transaction.create")
+        self.assertEqual(created["entity_id"], transaction_id)
+        self.assertEqual(created["member"], self.admin["full_name"])
+        self.assertIn("10000.00", created["details"])
+
+    def test_delete_reports_the_removed_row(self):
+        transaction_id = self.add("Food", 7_500)
+        self.svc.delete_transaction(self.admin, transaction_id)
+        deleted = next(row for row in self.svc.list_audit(self.admin) if row["action"] == "transaction.delete")
+        self.assertEqual(deleted["entity_id"], transaction_id)
+        self.assertIn("7500.00", deleted["details"])
+
+    def test_limit_change_keeps_before_and_after(self):
+        category = next(c for c in self.svc.list_categories(self.admin["family_id"]) if c["kind"] == "expense")
+        self.svc.set_category_limit(self.admin, category["id"], 50_000)
+        row = next(r for r in self.svc.list_audit(self.admin) if r["action"] == "category.limit")
+        self.assertIn("-> 5000000", row["details"])
+
+    def test_member_cannot_read_the_log(self):
+        with self.assertRaises(AccessDenied):
+            self.svc.list_audit(self.member_user())
+
+    def test_filters_by_action_and_member(self):
+        self.add("Food", 1_000)
+        rows = self.svc.list_audit(self.admin, action="transaction.create")
+        self.assertTrue(rows)
+        self.assertTrue(all(row["action"] == "transaction.create" for row in rows))
+        mine = self.svc.list_audit(self.admin, member_id=self.admin["id"])
+        self.assertTrue(all(row["member"] == self.admin["full_name"] for row in mine))
+        self.assertEqual(self.svc.list_audit(self.admin, member_id=self.member_user()["id"]), [])
 
 
 if __name__ == "__main__":

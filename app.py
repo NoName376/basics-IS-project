@@ -14,7 +14,7 @@ from __future__ import annotations
 import html
 import os
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +32,8 @@ except Exception:  # noqa: BLE001 - no secrets file locally
 from core.config import load_settings
 from core.db import Database
 from core.export import transactions_to_csv
+from core.i18n import DEFAULT_LANGUAGE, LANGUAGES, month_label, t
+from core.insights import build_insights
 from core.presentation import budget_rows_html, trend_html
 from core.report import monthly_report_csv
 from core.services import (
@@ -55,7 +57,36 @@ NAV_ITEMS = [
     "History",
     "Categories & budgets",
     "Family members",
+    "Audit log",
 ]
+NAV_KEYS = {
+    "Dashboard": "nav.dashboard",
+    "Add transaction": "nav.add",
+    "History": "nav.history",
+    "Categories & budgets": "nav.categories",
+    "Family members": "nav.members",
+    "Audit log": "nav.audit",
+}
+
+
+def lang() -> str:
+    return st.session_state.get("language", DEFAULT_LANGUAGE)
+
+
+def tr(key: str, **params: object) -> str:
+    return t(key, lang(), **params)
+
+
+def language_selector(key: str = "language_name") -> None:
+    """Pick a language by its name; the code is stored separately.
+
+    Keeping the widget value as the human name avoids the mismatch between a
+    formatted label and the stored code.
+    """
+    names = list(LANGUAGES.values())
+    current = LANGUAGES.get(lang(), names[0])
+    picked = st.selectbox(tr("shell.language"), names, index=names.index(current), key=key)
+    st.session_state["language"] = next(code for code, name in LANGUAGES.items() if name == picked)
 
 CSS = """
 <style>
@@ -110,6 +141,65 @@ h1, h2, h3 {letter-spacing: -0.02em; color: var(--fbt-ink);}
 .trend-label {font-size:.72rem; color:#667085; margin-top:6px;}
 .trend-legend {display:flex; gap:16px; font-size:.76rem; color:#667085; margin-top:10px;}
 .legend-dot {width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:5px;}
+
+/* ---------- phones: 360-430 px wide ---------- */
+@media (max-width: 700px) {
+    .block-container {padding: 0.9rem 0.7rem 2rem 0.7rem;}
+    h1 {font-size: 1.55rem;}
+    h2 {font-size: 1.3rem;}
+    h3 {font-size: 1.1rem;}
+    p, li {font-size: 0.95rem; line-height: 1.45;}
+
+    [data-testid="stMetric"] {padding: 12px 12px 8px 12px; border-radius: 12px;}
+    [data-testid="stMetricValue"] {font-size: 1.25rem;}
+    [data-testid="stMetricLabel"] p {font-size: 0.75rem;}
+    [data-testid="stMetricDelta"] {font-size: 0.72rem;}
+
+    /* Metric cards wrap into two columns instead of four squeezed ones. */
+    div[data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
+        flex-wrap: wrap; gap: 0.55rem;
+    }
+    div[data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > div {
+        flex: 1 1 46% !important;
+        min-width: 46% !important;
+        width: auto !important;
+    }
+
+    /* Everything else stacks: content columns, forms, filters. */
+    div[data-testid="stHorizontalBlock"]:not(:has([data-testid="stMetric"])) {
+        flex-direction: column; gap: 0.6rem;
+    }
+    div[data-testid="stHorizontalBlock"]:not(:has([data-testid="stMetric"])) > div {
+        width: 100% !important;
+        min-width: 100% !important;
+    }
+
+    /* Full-width tap targets. */
+    div.stButton > button, div.stDownloadButton > button {width: 100%; min-height: 2.75rem;}
+    div[data-testid="stForm"] button {min-height: 2.75rem;}
+
+    /* Tables scroll sideways instead of clipping. */
+    [data-testid="stDataFrame"] {overflow-x: auto;}
+    [data-testid="stDataFrame"] > div {min-width: 640px;}
+
+    /* Chart and budget bars need a little less height on a phone. */
+    .trend-plot {height: 150px; gap: 6px;}
+    .trend-bar {width: 10px;}
+    .budget-head {font-size: 0.82rem;}
+
+    /* Login hero: smaller, less padding. */
+    .fbt-hero {padding: 22px 18px 20px 18px; border-radius: 16px;}
+    .fbt-hero h1 {font-size: 1.6rem;}
+    .fbt-hero p {font-size: 0.9rem;}
+    .fbt-pill {font-size: 0.66rem;}
+}
+
+/* Very narrow phones (iPhone SE and similar). */
+@media (max-width: 380px) {
+    div[data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > div {
+        flex: 1 1 100% !important; min-width: 100% !important;
+    }
+}
 </style>
 """
 
@@ -152,14 +242,15 @@ def recent_months(count: int = 12) -> list[tuple[int, int, str]]:
     options = []
     for offset in range(count):
         year, month = add_months(today.year, today.month, -offset)
-        options.append((year, month, f"{date(year, month, 1):%B %Y}"))
+        options.append((year, month, month_label(year, month, lang())))
     return options
 
 
 def month_picker(key: str, count: int = 12) -> tuple[int, int]:
     options = recent_months(count)
     labels = [label for _, _, label in options]
-    index = st.selectbox("Month", list(range(len(options))), format_func=lambda i: labels[i], key=key)
+    chosen = st.selectbox(tr("dash.month"), labels, key=key)
+    index = labels.index(chosen)
     year, month, _ = options[index]
     return year, month
 
@@ -174,38 +265,35 @@ def render_auth(svc: BudgetService) -> None:
             <div class="fbt-hero">
                 <div class="fbt-pill">{html.escape(settings.team)} · Information Systems</div>
                 <h1>Family Budget Tracker</h1>
-                <p>One shared record of the family money: every income and expense is stored in a
-                single database, and every member sees the same balance immediately.</p>
+                <p>{html.escape(tr("auth.tagline"))}</p>
             </div>
             """,
             unsafe_allow_html=True,
         )
         st.write("")
         c1, c2, c3 = st.columns(3)
-        c1.metric("Tables", "4")
-        c2.metric("Roles", "2")
-        c3.metric("Members", "5")
-        st.caption(
-            "Registration creates a private family workspace. Other members join with a six-character "
-            "invite code, so no stranger can read your financial history."
-        )
+        c1.metric(tr("auth.tables"), "4")
+        c2.metric(tr("auth.roles"), "2")
+        c3.metric(tr("auth.members"), "5")
+        st.caption(tr("auth.note"))
 
     with right:
         st.write("")
-        tab_login, tab_register = st.tabs(["Sign in", "Create account"])
+        language_selector()
+        tab_login, tab_register = st.tabs([tr("auth.signin"), tr("auth.signup")])
 
         with tab_login:
             with st.form("login_form"):
-                st.subheader("Welcome back")
-                email = st.text_input("E-mail", placeholder="name@mail.com")
-                password = st.text_input("Password", type="password")
-                submitted = st.form_submit_button("Sign in", type="primary", use_container_width=True)
+                st.subheader(tr("auth.welcome"))
+                email = st.text_input(tr("auth.email"), placeholder="name@mail.com")
+                password = st.text_input(tr("auth.password"), type="password")
+                submitted = st.form_submit_button(tr("auth.signin"), type="primary", use_container_width=True)
 
             if submitted:
                 locked_until = st.session_state.get("locked_until", 0)
                 now = pd.Timestamp.now().timestamp()
                 if locked_until and now < locked_until:
-                    st.error(f"Too many failed attempts. Try again in {int(locked_until - now)} seconds.")
+                    st.error(f"{tr('auth.locked')} {int(locked_until - now)}")
                 else:
                     try:
                         user = svc.authenticate(email, password)
@@ -215,33 +303,31 @@ def render_auth(svc: BudgetService) -> None:
                         if attempts >= settings.max_login_attempts:
                             st.session_state["locked_until"] = now + settings.lockout_seconds
                             st.session_state["failed_attempts"] = 0
-                            st.error("Too many failed attempts. Sign-in is locked for one minute.")
+                            st.error(tr("auth.locked_long"))
                         else:
                             st.error(str(exc))
                     else:
                         st.session_state.update(
-                            {"user": user, "page": NAV_ITEMS[0], "failed_attempts": 0, "locked_until": 0}
+                            {"user": user, "failed_attempts": 0, "locked_until": 0}
                         )
                         st.rerun()
 
         with tab_register:
-            mode = st.radio(
-                "How do you join?",
-                ["Create a new family", "Join with an invite code"],
-                horizontal=True,
-                label_visibility="collapsed",
+            mode_labels = {tr("auth.new_family"): True, tr("auth.join_family"): False}
+            mode_choice = st.radio(
+                "How do you join?", list(mode_labels), horizontal=True, label_visibility="collapsed"
             )
-            creating = mode == "Create a new family"
+            creating = mode_labels[mode_choice]
             with st.form("register_form"):
-                st.subheader("New family account" if creating else "Join your family")
-                family_name = st.text_input("Family name", placeholder="Akhmetshiev Family") if creating else ""
-                invite_code = "" if creating else st.text_input("Invite code", placeholder="A7K2QX", max_chars=6)
-                full_name = st.text_input("Your name", placeholder="Arman Akhmetshiev")
-                email = st.text_input("E-mail", placeholder="name@mail.com")
+                st.subheader(tr("auth.new_family") if creating else tr("auth.join_family"))
+                family_name = st.text_input(tr("auth.family_name"), placeholder="Akhmetshiev Family") if creating else ""
+                invite_code = "" if creating else st.text_input(tr("auth.invite_code"), placeholder="A7K2QX", max_chars=6)
+                full_name = st.text_input(tr("auth.full_name"), placeholder="Arman Akhmetshiev")
+                email = st.text_input(tr("auth.email"), placeholder="name@mail.com")
                 password = st.text_input(
-                    "Password", type="password", help="At least 8 characters, one letter and one digit."
+                    tr("auth.password"), type="password", help=tr("auth.password_help")
                 )
-                submitted = st.form_submit_button("Create account", type="primary", use_container_width=True)
+                submitted = st.form_submit_button(tr("auth.signup"), type="primary", use_container_width=True)
 
             if submitted:
                 try:
@@ -252,12 +338,10 @@ def render_auth(svc: BudgetService) -> None:
                 except (ValidationError, ConflictError) as exc:
                     st.error(str(exc))
                 else:
-                    st.session_state.update({"user": user, "page": NAV_ITEMS[0]})
+                    st.session_state.update({"user": user})
                     st.rerun()
 
-        st.caption(
-            f"Database: {settings.backend}. Passwords are stored as salted PBKDF2 hashes, never as plain text."
-        )
+        st.caption(f"{tr('shell.backend')}: {settings.backend}")
 
 
 # --------------------------------------------------------------------------- app shell
@@ -274,15 +358,21 @@ def render_sidebar(svc: BudgetService, db: Database, user: dict[str, Any]) -> st
         )
         st.write("")
         st.markdown(f"**{html.escape(user['full_name'])}**")
-        role_label = "Family admin" if user["role"] == "admin" else "Family member"
+        role_label = tr("shell.admin") if user["role"] == "admin" else tr("shell.member")
         st.caption(f"{role_label} · {html.escape(family['name'])}")
 
-        page = st.radio("Navigation", NAV_ITEMS, key="page", label_visibility="collapsed")
+        visible = [item for item in NAV_ITEMS if item != "Audit log" or user["role"] == "admin"]
+        page_labels = {tr(NAV_KEYS[item]): item for item in visible}
+        page_label = st.radio(
+            "Navigation", list(page_labels), key="page_label", label_visibility="collapsed"
+        )
+        page = page_labels[page_label]
 
         st.divider()
-        st.caption(f"Backend: {db.label}")
-        st.caption(f"Transactions stored: {int(counts['n'])}")
-        if st.button("Sign out", use_container_width=True):
+        language_selector()
+        st.caption(f"{tr('shell.backend')}: {db.label}")
+        st.caption(f"{tr('shell.stored')}: {int(counts['n'])}")
+        if st.button(tr("shell.signout"), use_container_width=True):
             # Clearing session_state while widgets exist raises in Streamlit,
             # so the request is handled at the top of the next run.
             st.session_state["logout_requested"] = True
@@ -303,42 +393,71 @@ def render_app(svc: BudgetService, db: Database, user: dict[str, Any]) -> None:
         render_categories(svc, user)
     elif page == "Family members":
         render_members(svc, user)
+    elif page == "Audit log":
+        render_audit(svc, user)
 
 
 # --------------------------------------------------------------------------- dashboard
 def render_dashboard(svc: BudgetService, user: dict[str, Any]) -> None:
-    year, month = month_picker("dash_month")
+    head_left, head_right = st.columns([3, 1])
+    with head_right:
+        year, month = month_picker("dash_month")
+
     summary = svc.month_summary(user["family_id"], year, month)
     lifetime = svc.lifetime_balance(user["family_id"])
     budgets = svc.budget_status(user["family_id"], year, month)
     trend = svc.monthly_trend(user["family_id"], 6)
 
     first_name = user["full_name"].split()[0]
-    st.markdown(f"## {summary['label']}")
-    st.caption(f"Shared view for the whole family · signed in as {first_name}")
+    with head_left:
+        st.markdown(f"## {month_label(year, month, lang())}")
+        st.caption(f"{tr('dash.subtitle')} · {first_name}")
+
+    quick_add, quick_limits, _ = st.columns([1, 1, 2])
+    if quick_add.button(f"＋ {tr('dash.quick_add')}", use_container_width=True):
+        st.session_state["page_label"] = tr("nav.add")
+        st.rerun()
+    if quick_limits.button(tr("dash.manage_budgets"), use_container_width=True):
+        st.session_state["page_label"] = tr("nav.categories")
+        st.rerun()
 
     c1, c2, c3, c4 = st.columns(4)
     income_delta = summary["income_cents"] - summary["prev_income_cents"]
     expense_delta = summary["expense_cents"] - summary["prev_expense_cents"]
-    c1.metric("Income", money(summary["income_cents"]), f"{money(income_delta)} vs previous month")
+    c1.metric(tr("dash.income"), money(summary["income_cents"]), f"{money(income_delta)} {tr('dash.vs_prev')}")
     c2.metric(
-        "Expenses",
+        tr("dash.expenses"),
         money(summary["expense_cents"]),
-        f"{money(expense_delta)} vs previous month",
+        f"{money(expense_delta)} {tr('dash.vs_prev')}",
         delta_color="inverse",
     )
-    c3.metric("Month balance", money(summary["balance_cents"]))
+    c3.metric(tr("dash.balance"), money(summary["balance_cents"]))
     rate = summary["savings_rate"]
-    c4.metric("Savings rate", "—" if rate is None else f"{rate * 100:.0f}%")
+    c4.metric(tr("dash.savings"), "—" if rate is None else f"{rate * 100:.0f}%")
 
     st.caption(
-        f"All-time balance: {money(lifetime['balance_cents'])}  ·  "
-        f"{summary['transaction_count']} transactions this month  ·  "
-        f"income {money(lifetime['income_cents'])} / expenses {money(lifetime['expense_cents'])}"
+        f"{tr('dash.all_time')}: {money(lifetime['balance_cents'])}  ·  "
+        f"{summary['transaction_count']} {tr('dash.tx_count')}  ·  "
+        f"{tr('dash.income').lower()} {money(lifetime['income_cents'])} / "
+        f"{tr('dash.expenses').lower()} {money(lifetime['expense_cents'])}"
     )
 
+    alerts = [
+        row
+        for row in budgets
+        if row.get("limit_cents") and row["spent_cents"] >= row["limit_cents"] * 0.8
+    ]
+    for row in alerts[:3]:
+        share = row["spent_cents"] / row["limit_cents"]
+        status = tr("dash.over_limit") if share >= 1 else tr("dash.near_limit")
+        text = f"**{row['name']}** — {money(row['spent_cents'])} / {money(row['limit_cents'])} · {status}"
+        if share >= 1:
+            st.error(text)
+        else:
+            st.warning(text)
+
     st.download_button(
-        "Download monthly report (CSV)",
+        tr("dash.report"),
         data=monthly_report_csv(summary, budgets, settings.currency),
         file_name=f"family-budget-report-{year:04d}-{month:02d}.csv",
         mime="text/csv",
@@ -346,24 +465,31 @@ def render_dashboard(svc: BudgetService, user: dict[str, Any]) -> None:
 
     left, right = st.columns([1, 1], gap="large")
     with left, st.container(border=True):
-        st.markdown("#### Category budgets")
-        st.caption("Spending against the monthly limit set by the admin.")
+        st.markdown(f"#### {tr('dash.budgets')}")
+        st.caption(tr("dash.budgets_hint"))
         if budgets:
             st.markdown(budget_rows_html(budgets), unsafe_allow_html=True)
         else:
-            st.info("No expense categories yet.")
+            st.info(tr("dash.empty"))
 
     with right, st.container(border=True):
-        st.markdown("#### Income and expenses")
-        st.caption("Last six months. Hover a column to see exact values.")
+        st.markdown(f"#### {tr('dash.insights')}")
+        st.caption(tr("dash.insights_hint"))
+        for insight in build_insights(svc, user["family_id"], year, month):
+            st.markdown(f"- {tr(insight['key'], **insight['params'])}")
+
+    st.write("")
+    with st.container(border=True):
+        st.markdown(f"#### {tr('dash.trend')}")
+        st.caption(tr("dash.trend_hint"))
         st.markdown(trend_html(trend), unsafe_allow_html=True)
 
     st.write("")
-    st.markdown("### Recent activity")
+    st.markdown(f"### {tr('dash.recent')}")
     rows = svc.list_transactions(user["family_id"], limit=8)
     if not rows:
         st.markdown(
-            '<div class="fbt-empty">No transactions yet. Add the first expense to start the history.</div>',
+            f'<div class="fbt-empty">{html.escape(tr("dash.empty"))}</div>',
             unsafe_allow_html=True,
         )
     else:
@@ -385,105 +511,136 @@ def render_dashboard(svc: BudgetService, user: dict[str, Any]) -> None:
 
 # --------------------------------------------------------------------------- add transaction
 def render_add_transaction(svc: BudgetService, user: dict[str, Any]) -> None:
-    st.markdown("## Add transaction")
-    st.caption("Record a purchase or an income. The rule check runs before anything is written to the database.")
+    st.markdown(f"## {tr('page.add')}")
+    st.caption(tr("page.add_hint"))
 
     version = st.session_state.setdefault("tx_version", 0)
     categories = svc.list_categories(user["family_id"])
     expense = [c for c in categories if c["kind"] == "expense"]
     income = [c for c in categories if c["kind"] == "income"]
+    kind_labels = {"expense": tr("add.expense"), "income": tr("add.income")}
 
     left, right = st.columns([1.15, 0.85], gap="large")
     with left:
         with st.container(border=True):
             with st.form(f"tx_form_{version}"):
-                kind = st.radio(
-                    "Type", ["expense", "income"], horizontal=True, format_func=str.title, key=f"kind_{version}"
+                kind_choice = st.radio(
+                    tr("add.type"),
+                    [kind_labels["expense"], kind_labels["income"]],
+                    horizontal=True,
+                    key=f"kind_{version}",
                 )
+                kind = "expense" if kind_choice == kind_labels["expense"] else "income"
                 pool = expense if kind == "expense" else income
                 amount = st.number_input(
-                    "Amount, KZT", min_value=0.0, step=500.0, format="%.2f", key=f"amt_{version}"
+                    tr("add.amount"), min_value=0.0, step=500.0, format="%.2f", key=f"amt_{version}"
                 )
-                category_id = st.selectbox(
-                    "Category",
-                    options=[c["id"] for c in pool] or [None],
-                    format_func=lambda cid: next((c["name"] for c in pool if c["id"] == cid), "No categories"),
+                name_to_id = {c["name"]: c["id"] for c in pool}
+                chosen_name = st.selectbox(
+                    tr("add.category"),
+                    list(name_to_id) or [tr("add.no_categories")],
                     key=f"cat_{version}",
                 )
-                occurred = st.date_input("Date", value=date.today(), max_value=date.today(), key=f"day_{version}")
+                category_id = name_to_id.get(chosen_name)
+                occurred = st.date_input(
+                    tr("add.date"), value=date.today(), max_value=date.today(), key=f"day_{version}"
+                )
                 note = st.text_input(
-                    "Note (optional)", placeholder="Magnum, weekly groceries", max_chars=280, key=f"note_{version}"
+                    tr("add.note"), placeholder=tr("add.note_ph"), max_chars=280, key=f"note_{version}"
                 )
                 receipt = st.file_uploader(
-                    "Receipt file (optional: JPEG, PNG or PDF, up to 10 MB)",
+                    tr("add.receipt"),
                     type=["png", "jpg", "jpeg", "pdf"],
                     key=f"receipt_{version}",
                 )
-                submitted = st.form_submit_button("Save transaction", type="primary", use_container_width=True)
+                submitted = st.form_submit_button(tr("add.save"), type="primary", use_container_width=True)
 
         if submitted:
             try:
                 transaction_id = svc.add_transaction(user, kind, amount, category_id, occurred, note)
                 if receipt is not None:
                     data = receipt.getvalue()
+                    # All checks run before the file is written: a rejected
+                    # receipt must not leave an orphan file in data/receipts.
                     svc.validate_receipt(receipt.type, len(data), receipt.name)
+                    svc.check_receipt_target(user, transaction_id)
                     suffix = Path(receipt.name).suffix.lower() or ".bin"
                     stored = f"{uuid.uuid4().hex}{suffix}"
                     RECEIPT_DIR.mkdir(parents=True, exist_ok=True)
                     target = RECEIPT_DIR / stored
                     target.write_bytes(data)
-                    svc.add_receipt(
-                        user,
-                        transaction_id,
-                        receipt.name,
-                        str(target.relative_to(PROJECT_ROOT)),
-                        receipt.type,
-                        len(data),
-                    )
+                    try:
+                        svc.add_receipt(
+                            user,
+                            transaction_id,
+                            receipt.name,
+                            str(target.relative_to(PROJECT_ROOT)),
+                            receipt.type,
+                            len(data),
+                        )
+                    except Exception:
+                        target.unlink(missing_ok=True)
+                        raise
             except ValidationError as exc:
                 st.error(exc.message)
                 if "transaction_id" in locals():
-                    st.caption("The transaction itself was saved; only the receipt was not attached.")
+                    st.caption(tr("add.receipt_failed"))
                     st.session_state["tx_version"] = version + 1
             else:
                 st.session_state["tx_version"] = version + 1
-                selected = next((c["name"] for c in pool if c["id"] == category_id), "category")
-                suffix = " with a receipt" if receipt is not None else ""
-                flash("success", f"Saved {kind} of {money(int(round(amount * 100)))} in {selected}{suffix}.")
+                selected = next((c["name"] for c in pool if c["id"] == category_id), tr("add.category"))
+                suffix = tr("add.with_receipt") if receipt is not None else ""
+                flash(
+                    "success",
+                    tr(
+                        "add.saved",
+                        kind=kind_labels[kind],
+                        amount=money(int(round(amount * 100))),
+                        category=selected,
+                        receipt=suffix,
+                    ),
+                )
                 st.rerun()
 
     with right:
         with st.container(border=True):
-            st.markdown("#### Rules applied on save")
-            st.caption("These checks come from the requirements document.")
+            st.markdown(f"#### {tr('add.rules_title')}")
+            st.caption(tr("add.rules_hint"))
             st.markdown(
-                """
-- Amount must be greater than zero and have at most two decimals.
-- The date cannot be in the future and cannot be older than ten years.
-- The category must belong to your family and match the transaction type.
-- The member is taken from the signed-in session, not typed by hand.
-- Money is stored as integer cents, so no rounding error reaches the balance.
-"""
+                "\n".join(
+                    f"- {tr(key)}"
+                    for key in ("add.rule1", "add.rule2", "add.rule3", "add.rule4", "add.rule5")
+                )
             )
         st.write("")
         with st.container(border=True):
-            st.markdown("#### This month")
+            st.markdown(f"#### {tr('add.this_month')}")
             summary = svc.month_summary(user["family_id"], date.today().year, date.today().month)
-            st.metric("Expenses so far", money(summary["expense_cents"]))
-            st.metric("Balance", money(summary["balance_cents"]))
+            st.metric(tr("add.spent_so_far"), money(summary["expense_cents"]))
+            st.metric(tr("add.balance"), money(summary["balance_cents"]))
 
 
 # --------------------------------------------------------------------------- history
+PERIOD_KEYS = {
+    "This month": "hist.this_month",
+    "Last 3 months": "hist.last3",
+    "This year": "hist.this_year",
+    "All time": "hist.all_time",
+}
+
+
 def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
-    st.markdown("## Transaction history")
-    st.caption("Filter the shared record, check a single row and export it for a family meeting.")
+    st.markdown(f"## {tr('page.history')}")
+    st.caption(tr("page.history_hint"))
 
     categories = svc.list_categories(user["family_id"])
     c1, c2, c3, c4 = st.columns([1, 1, 1, 1.2])
-    period = c1.selectbox("Period", ["This month", "Last 3 months", "This year", "All time"], index=0)
-    kind_filter = c2.selectbox("Type", ["All", "Expenses", "Income"])
-    category_filter = c3.selectbox("Category", ["All"] + sorted({c["name"] for c in categories}))
-    search = c4.text_input("Search", placeholder="Note or category")
+    period_labels = {tr(i18n_key): english for english, i18n_key in PERIOD_KEYS.items()}
+    period = period_labels[c1.selectbox(tr("hist.period"), list(period_labels), index=0)]
+    kind_labels = {tr("hist.all"): "All", tr("hist.expenses"): "Expenses", tr("hist.income"): "Income"}
+    kind_filter = kind_labels[c2.selectbox(tr("hist.type"), list(kind_labels))]
+    category_filter = c3.selectbox(tr("hist.category"), [tr("hist.all")] + sorted({c["name"] for c in categories}))
+    search = c4.text_input(tr("hist.search"), placeholder=tr("hist.search_ph"))
 
     today = date.today()
     start: date | None = None
@@ -498,7 +655,7 @@ def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
 
     kind = None if kind_filter == "All" else ("expense" if kind_filter == "Expenses" else "income")
     category_id = None
-    if category_filter != "All":
+    if category_filter != tr("hist.all"):
         category_id = next((c["id"] for c in categories if c["name"] == category_filter), None)
 
     rows = svc.list_transactions(
@@ -508,25 +665,27 @@ def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
     expense = sum(r["amount_cents"] for r in rows if r["kind"] == "expense")
 
     m1, m2, m3 = st.columns(3)
-    m1.metric("Rows found", len(rows))
-    m2.metric("Income in selection", money(income))
-    m3.metric("Expenses in selection", money(expense))
+    m1.metric(tr("hist.rows"), len(rows))
+    m2.metric(tr("hist.income_sel"), money(income))
+    m3.metric(tr("hist.expense_sel"), money(expense))
 
     if not rows:
-        st.markdown('<div class="fbt-empty">Nothing matches these filters.</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="fbt-empty">{html.escape(tr("hist.empty"))}</div>', unsafe_allow_html=True
+        )
         return
 
     table = pd.DataFrame(
         [
             {
-                "ID": row["code"],
-                "Date": full_date(row["occurred_on"]),
-                "Type": row["kind"].title(),
-                "Category": row["category"],
-                "Member": row["member"],
-                "Amount": money(row["amount_cents"]),
-                "Receipt": "📎" if row.get("has_receipt") else "—",
-                "Note": row["note"],
+                tr("hist.col_id"): row["code"],
+                tr("hist.col_date"): full_date(row["occurred_on"]),
+                tr("hist.col_type"): tr("add.income") if row["kind"] == "income" else tr("add.expense"),
+                tr("hist.col_category"): row["category"],
+                tr("hist.col_member"): row["member"],
+                tr("hist.col_amount"): money(row["amount_cents"]),
+                tr("hist.col_receipt"): "📎" if row.get("has_receipt") else "—",
+                tr("hist.col_note"): row["note"],
             }
             for row in rows
         ]
@@ -535,21 +694,21 @@ def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
 
     with_receipts = [row for row in rows if row.get("has_receipt")]
     if with_receipts:
-        with st.expander("View a receipt"):
+        with st.expander(tr("hist.view_receipt")):
             labels = {
                 f'{row["code"]} · {full_date(row["occurred_on"])} · {money(row["amount_cents"])}': row["id"]
                 for row in with_receipts
             }
-            choice = st.selectbox("Transaction", list(labels), label_visibility="collapsed")
+            choice = st.selectbox(tr("hist.transaction"), list(labels), label_visibility="collapsed")
             attachments = svc.receipts_for(user["family_id"], labels[choice])
             if attachments:
                 record = attachments[0]
                 path = PROJECT_ROOT / record["stored_name"]
                 if not path.exists():
-                    st.caption("The file is missing on disk.")
+                    st.caption(tr("hist.file_missing"))
                 elif record["content_type"] == "application/pdf":
                     st.download_button(
-                        "Open the PDF receipt",
+                        tr("hist.open_pdf"),
                         data=path.read_bytes(),
                         file_name=record["original_name"],
                         mime="application/pdf",
@@ -562,33 +721,33 @@ def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
 
     dl, manage = st.columns([1, 1.4])
     dl.download_button(
-        "Download CSV",
+        tr("hist.download_csv"),
         data=transactions_to_csv(rows),
         file_name=f"family-budget-{today.isoformat()}.csv",
         mime="text/csv",
         use_container_width=True,
     )
     with manage:
-        with st.expander("Delete a transaction"):
+        with st.expander(tr("hist.delete")):
             options = {
                 f'{r["code"]} · {full_date(r["occurred_on"])} · {r["category"]} · {money(r["amount_cents"])}': r["id"]
                 for r in rows
             }
-            label = st.selectbox("Row", list(options), label_visibility="collapsed")
-            if st.button("Delete selected", type="primary"):
+            label = st.selectbox(tr("hist.row"), list(options), label_visibility="collapsed")
+            if st.button(tr("hist.delete_selected"), type="primary"):
                 try:
                     svc.delete_transaction(user, options[label])
                 except (AccessDenied, NotFound) as exc:
                     st.error(str(exc))
                 else:
-                    flash("success", "Transaction deleted.")
+                    flash("success", tr("hist.deleted"))
                     st.rerun()
 
 
 # --------------------------------------------------------------------------- categories
 def render_categories(svc: BudgetService, user: dict[str, Any]) -> None:
-    st.markdown("## Categories & budgets")
-    st.caption("Expense categories carry a monthly limit. Only the family admin can change the structure.")
+    st.markdown(f"## {tr('page.categories')}")
+    st.caption(tr("page.categories_hint"))
 
     year, month = month_picker("cat_month")
     budgets = svc.budget_status(user["family_id"], year, month)
@@ -596,75 +755,81 @@ def render_categories(svc: BudgetService, user: dict[str, Any]) -> None:
 
     left, right = st.columns([1.2, 0.8], gap="large")
     with left, st.container(border=True):
-        st.markdown("#### Monthly limits")
-        st.caption(date(year, month, 1).strftime("%B %Y"))
+        st.markdown(f"#### {tr('cat.limits')}")
+        st.caption(month_label(year, month, lang()))
         st.markdown(
-            budget_rows_html(budgets) or "<p class='fbt-sub'>No expense categories.</p>", unsafe_allow_html=True
+            budget_rows_html(budgets) or f"<p class='fbt-sub'>{html.escape(tr('cat.no_expenses'))}</p>",
+            unsafe_allow_html=True,
         )
 
     with right:
         if user["role"] != "admin":
-            st.info("Only the family admin can edit categories, limits and members.")
+            st.info(tr("cat.admin_only"))
             return
 
         version = st.session_state.setdefault("cat_version", 0)
         with st.container(border=True):
             with st.form(f"limit_form_{version}"):
-                st.markdown("#### Change a limit")
+                st.markdown(f"#### {tr('cat.change_limit')}")
                 options = {c["name"]: c["id"] for c in categories if c["kind"] == "expense"}
                 if not options:
-                    st.caption("Create an expense category first.")
+                    st.caption(tr("cat.create_first"))
                 else:
-                    target = st.selectbox("Category", list(options), label_visibility="collapsed")
+                    target = st.selectbox(tr("cat.category"), list(options), label_visibility="collapsed")
                     current = next((c for c in categories if c["id"] == options[target]), None)
                     default = (current["monthly_limit_cents"] or 0) / 100 if current else 0.0
                     limit = st.number_input(
-                        "New monthly limit, KZT (0 = no limit)", min_value=0.0, value=float(default), step=5000.0
+                        tr("cat.new_limit"), min_value=0.0, value=float(default), step=5000.0
                     )
-                    if st.form_submit_button("Save limit", type="primary", use_container_width=True):
+                    if st.form_submit_button(tr("cat.save_limit"), type="primary", use_container_width=True):
                         try:
                             svc.set_category_limit(user, options[target], None if limit == 0 else limit)
                         except ValidationError as exc:
                             st.error(exc.message)
                         else:
                             st.session_state["cat_version"] = version + 1
-                            flash("success", f"Limit for {target} updated.")
+                            flash("success", tr("cat.limit_updated", category=target))
                             st.rerun()
 
         st.write("")
-        with st.expander("Add a category"):
+        with st.expander(tr("cat.add")):
             with st.form("new_category"):
-                name = st.text_input("Name", placeholder="Pets")
-                kind = st.radio("Type", ["expense", "income"], horizontal=True, format_func=str.title)
-                initial = st.number_input("Monthly limit, KZT (optional)", min_value=0.0, step=1000.0)
-                if st.form_submit_button("Add category", use_container_width=True):
+                name = st.text_input(tr("cat.name"), placeholder=tr("cat.name_ph"))
+                kind_label = st.radio(
+                    tr("cat.type"),
+                    [tr("add.expense"), tr("add.income")],
+                    horizontal=True,
+                )
+                kind = "expense" if kind_label == tr("add.expense") else "income"
+                initial = st.number_input(tr("cat.limit_optional"), min_value=0.0, step=1000.0)
+                if st.form_submit_button(tr("cat.add_btn"), use_container_width=True):
                     try:
                         svc.create_category(user, name, kind, None if initial == 0 else initial)
                     except (ValidationError, ConflictError) as exc:
                         st.error(str(exc))
                     else:
-                        flash("success", f'Category "{name}" added.')
+                        flash("success", tr("cat.added", name=name))
                         st.rerun()
 
         active = [c for c in categories if c["kind"] == "expense"]
         if active:
-            with st.expander("Archive a category"):
-                st.caption("Categories with existing transactions are hidden, not deleted, so history stays correct.")
+            with st.expander(tr("cat.archive")):
+                st.caption(tr("cat.archive_hint"))
                 labels = {c["name"]: c["id"] for c in active}
-                chosen = st.selectbox("Category", list(labels))
-                if st.button("Archive", key="archive_btn"):
+                chosen = st.selectbox(tr("cat.category"), list(labels))
+                if st.button(tr("cat.archive_btn"), key="archive_btn"):
                     try:
                         svc.archive_category(user, labels[chosen])
                     except NotFound as exc:
                         st.error(str(exc))
                     else:
-                        flash("success", f'"{chosen}" archived.')
+                        flash("success", tr("cat.archived", name=chosen))
                         st.rerun()
 
 
 # --------------------------------------------------------------------------- members
 def render_members(svc: BudgetService, user: dict[str, Any]) -> None:
-    st.markdown("## Family members")
+    st.markdown(f"## {tr('page.members')}")
     family = svc.get_family(user["family_id"])
     members = svc.list_members(user["family_id"])
 
@@ -673,58 +838,142 @@ def render_members(svc: BudgetService, user: dict[str, Any]) -> None:
         frame = pd.DataFrame(
             [
                 {
-                    "Name": m["full_name"],
-                    "E-mail": m["email"],
-                    "Role": "Admin" if m["role"] == "admin" else "Member",
-                    "Status": "Active" if int(m["is_active"]) else "Deactivated",
+                    tr("mem.col_name"): m["full_name"],
+                    tr("mem.col_email"): m["email"],
+                    tr("mem.col_role"): tr("mem.admin") if m["role"] == "admin" else tr("mem.member"),
+                    tr("mem.col_status"): tr("mem.active") if int(m["is_active"]) else tr("mem.deactivated"),
                 }
                 for m in members
             ]
         )
         st.dataframe(frame, use_container_width=True, hide_index=True)
-        st.caption(
-            "Admin: manages categories, limits, members and may delete any transaction. "
-            "Member: adds own transactions, sees the shared history, deletes only own rows."
-        )
+        st.caption(tr("mem.caption"))
 
     with right:
         with st.container(border=True):
-            st.markdown("#### Invite code")
-            st.caption("Share it only with your family.")
+            st.markdown(f"#### {tr('mem.invite')}")
+            st.caption(tr("mem.invite_hint"))
             st.code(family["invite_code"], language=None)
-            st.caption("A new member registers with this code and becomes a regular member.")
+            st.caption(tr("mem.invite_note"))
 
         if user["role"] == "admin":
             others = [m for m in members if int(m["id"]) != int(user["id"])]
             if others:
                 st.write("")
-                with st.expander("Manage a member", expanded=True):
-                    labels = {f'{m["full_name"]} · {m["role"]}': m for m in others}
-                    chosen = st.selectbox("Member", list(labels), label_visibility="collapsed")
+                with st.expander(tr("mem.manage"), expanded=True):
+                    labels = {f'{m["full_name"]} · {tr("mem.admin") if m["role"] == "admin" else tr("mem.member")}': m for m in others}
+                    chosen = st.selectbox(tr("mem.member_label"), list(labels), label_visibility="collapsed")
                     member = labels[chosen]
-                    new_role = st.radio(
-                        "Role", ["member", "admin"], horizontal=True, index=0 if member["role"] == "member" else 1
+                    role_labels = [tr("mem.member"), tr("mem.admin")]
+                    role_choice = st.radio(
+                        tr("mem.role"),
+                        role_labels,
+                        horizontal=True,
+                        index=0 if member["role"] == "member" else 1,
                     )
-                    if st.button("Save role", use_container_width=True):
+                    new_role = "admin" if role_choice == role_labels[1] else "member"
+                    if st.button(tr("mem.save_role"), use_container_width=True):
                         try:
                             svc.set_member_role(user, member["id"], new_role)
                         except AccessDenied as exc:
                             st.error(str(exc))
                         else:
-                            flash("success", f'Role for {member["full_name"]} updated.')
+                            flash("success", tr("mem.role_updated", name=member["full_name"]))
                             st.rerun()
                     active = bool(int(member["is_active"]))
-                    if st.button("Deactivate" if active else "Reactivate", use_container_width=True):
+                    if st.button(
+                        tr("mem.deactivate") if active else tr("mem.reactivate"), use_container_width=True
+                    ):
                         try:
                             svc.set_member_active(user, member["id"], not active)
                         except AccessDenied as exc:
                             st.error(str(exc))
                         else:
-                            flash("success", f'{member["full_name"]} updated.')
+                            flash("success", tr("mem.updated", name=member["full_name"]))
                             st.rerun()
 
 
+# --------------------------------------------------------------------------- audit
+ACTION_KEYS = {
+    "transaction.create": "act.transaction.create",
+    "transaction.delete": "act.transaction.delete",
+    "category.create": "act.category.create",
+    "category.limit": "act.category.limit",
+    "category.archive": "act.category.archive",
+    "category.delete": "act.category.delete",
+    "member.role": "act.member.role",
+    "member.active": "act.member.active",
+    "receipt.attach": "act.receipt.attach",
+}
+
+
+def render_audit(svc: BudgetService, user: dict[str, Any]) -> None:
+    st.markdown(f"## {tr('audit.title')}")
+    st.caption(tr("audit.hint"))
+
+    if user["role"] != "admin":
+        st.info(tr("audit.admin_only"))
+        return
+
+    members = svc.list_members(user["family_id"])
+    periods = {tr("audit.all_time"): None, tr("audit.last_week"): 7, tr("audit.last_month"): 30}
+    action_labels = {tr(key): name for name, key in ACTION_KEYS.items()}
+    member_labels = {tr("audit.all_members"): None}
+    member_labels.update({member["full_name"]: member["id"] for member in members})
+
+    c1, c2, c3 = st.columns([1, 1.2, 1.2])
+    period = periods[c1.selectbox(tr("audit.period"), list(periods))]
+    chosen_action = c2.selectbox(tr("audit.action"), [tr("audit.all_actions")] + list(action_labels))
+    chosen_member = c3.selectbox(tr("audit.member"), list(member_labels))
+
+    start = date.today() - timedelta(days=period) if period else None
+    action = None if chosen_action == tr("audit.all_actions") else action_labels[chosen_action]
+
+    rows = svc.list_audit(
+        user,
+        start=start,
+        action=action,
+        member_id=member_labels[chosen_member],
+    )
+
+    if not rows:
+        st.info(tr("audit.empty"))
+        return
+
+    table = pd.DataFrame(
+        [
+            {
+                tr("audit.col_time"): row["created_at"],
+                tr("audit.col_member"): row["member"],
+                tr("audit.col_action"): tr(ACTION_KEYS.get(row["action"], row["action"])),
+                tr("audit.col_details"): row["details"],
+            }
+            for row in rows
+        ]
+    )
+    st.dataframe(table, use_container_width=True, hide_index=True, height=420)
+    st.download_button(
+        tr("audit.download"),
+        data="\ufeff" + table.to_csv(index=False),
+        file_name=f"family-budget-audit-{date.today().isoformat()}.csv",
+        mime="text/csv",
+    )
+
+
 # --------------------------------------------------------------------------- entry point
+def sync_language() -> None:
+    """Apply the language chosen in the widget before anything is drawn.
+
+    Streamlit updates a widget's session value before the script reruns, so the
+    new language is available here. Doing it at the top keeps every block -
+    the hero on the left, the navigation, the page body - in one language on
+    the same run, instead of catching up on the next click.
+    """
+    name = st.session_state.get("language_name")
+    if name in LANGUAGES.values():
+        st.session_state["language"] = next(code for code, label in LANGUAGES.items() if label == name)
+
+
 def main() -> None:
     st.set_page_config(
         page_title=settings.app_name,
@@ -732,6 +981,7 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state="auto",
     )
+    sync_language()
     st.markdown(CSS, unsafe_allow_html=True)
 
     if st.session_state.pop("logout_requested", False):

@@ -207,6 +207,71 @@ class BudgetService:
             raise AccessDenied("Only the family admin can do this.")
         return fresh
 
+    # ------------------------------------------------------------------ audit
+    def _audit(
+        self,
+        actor: dict[str, Any],
+        action: str,
+        entity: str,
+        entity_id: int | None = None,
+        details: str = "",
+    ) -> None:
+        """Record a change. A broken audit insert must never block the user."""
+        try:
+            self.db.insert(
+                "INSERT INTO audit_log (family_id, user_id, action, entity, entity_id, details) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (actor["family_id"], actor["id"], action, entity, entity_id, details[:280]),
+            )
+        except Exception:  # noqa: BLE001 - auditing is best-effort
+            pass
+
+    def list_audit(
+        self,
+        actor: dict[str, Any],
+        *,
+        start: date | None = None,
+        end: date | None = None,
+        action: str | None = None,
+        member_id: int | None = None,
+        limit: int = 300,
+    ) -> list[dict[str, Any]]:
+        actor = self._require_admin(actor)
+        sql = [
+            "SELECT a.id, a.action, a.entity, a.entity_id, a.details, a.created_at,",
+            "       COALESCE(u.full_name, '—') AS member",
+            "FROM audit_log a LEFT JOIN users u ON u.id = a.user_id",
+            "WHERE a.family_id = ?",
+        ]
+        params: list[Any] = [actor["family_id"]]
+        if start:
+            sql.append("AND a.created_at >= ?")
+            params.append(f"{start.isoformat()} 00:00:00")
+        if end:
+            sql.append("AND a.created_at <= ?")
+            params.append(f"{end.isoformat()} 23:59:59")
+        if action:
+            sql.append("AND a.action = ?")
+            params.append(action)
+        if member_id:
+            sql.append("AND a.user_id = ?")
+            params.append(member_id)
+        sql.append("ORDER BY a.id DESC LIMIT ?")
+        params.append(int(limit))
+
+        rows = self.db.query(" ".join(sql), params)
+        for row in rows:
+            row["created_at"] = str(row["created_at"])[:19]
+        return rows
+
+    def audit_actions(self, actor: dict[str, Any]) -> list[str]:
+        actor = self._require_admin(actor)
+        rows = self.db.query(
+            "SELECT DISTINCT action FROM audit_log WHERE family_id = ? ORDER BY action",
+            (actor["family_id"],),
+        )
+        return [row["action"] for row in rows]
+
     def list_members(self, family_id: int) -> list[dict[str, Any]]:
         rows = self.db.query(
             "SELECT id, full_name, email, role, is_active, created_at FROM users "
@@ -225,6 +290,7 @@ class BudgetService:
         if not target:
             raise NotFound("Member not found in your family.")
         self.db.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+        self._audit(actor, "member.role", "user", user_id, f"{target['full_name']}: {target['role']} -> {role}")
 
     def set_member_active(self, actor: dict[str, Any], user_id: int, active: bool) -> None:
         actor = self._require_admin(actor)
@@ -242,6 +308,9 @@ class BudgetService:
             if target["role"] == "admin" and int(admins) <= 1:
                 raise AccessDenied("The family must keep at least one active admin.")
         self.db.execute("UPDATE users SET is_active = ? WHERE id = ?", (1 if active else 0, user_id))
+        self._audit(
+            actor, "member.active", "user", user_id, f"{target['full_name']}: {'active' if active else 'deactivated'}"
+        )
 
     # ------------------------------------------------------------ categories
     def list_categories(self, family_id: int, kind: str | None = None, include_archived: bool = False) -> list[dict[str, Any]]:
@@ -274,10 +343,12 @@ class BudgetService:
         limit_cents = None
         if kind == "expense" and monthly_limit not in (None, ""):
             limit_cents = parse_amount(monthly_limit, field="monthly_limit")
-        return self.db.insert(
+        category_id = self.db.insert(
             "INSERT INTO categories (family_id, name, kind, monthly_limit_cents) VALUES (?, ?, ?, ?)",
             (actor["family_id"], name, kind, limit_cents),
         )
+        self._audit(actor, "category.create", "category", category_id, f"{kind}: {name}")
+        return category_id
 
     def set_category_limit(self, actor: dict[str, Any], category_id: int, monthly_limit: str | None) -> None:
         actor = self._require_admin(actor)
@@ -292,6 +363,14 @@ class BudgetService:
         if monthly_limit not in (None, ""):
             limit_cents = parse_amount(monthly_limit, field="monthly_limit")
         self.db.execute("UPDATE categories SET monthly_limit_cents = ? WHERE id = ?", (limit_cents, category_id))
+        before = category["monthly_limit_cents"]
+        self._audit(
+            actor,
+            "category.limit",
+            "category",
+            category_id,
+            f"{category['name']}: {before or 'no limit'} -> {limit_cents or 'no limit'}",
+        )
 
     def archive_category(self, actor: dict[str, Any], category_id: int) -> None:
         actor = self._require_admin(actor)
@@ -304,8 +383,10 @@ class BudgetService:
         if used:
             # Keep history readable: hide the category instead of deleting it.
             self.db.execute("UPDATE categories SET is_active = 0 WHERE id = ?", (category_id,))
+            self._audit(actor, "category.archive", "category", category_id, f"{category['name']} (hidden, {used} rows)")
         else:
             self.db.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+            self._audit(actor, "category.delete", "category", category_id, f"{category['name']} (no rows)")
 
     # ------------------------------------------------------------ transactions
     def add_transaction(
@@ -336,11 +417,19 @@ class BudgetService:
                 f'"{category["name"]}" is {article} {category["kind"]} category, not {kind}.', "category_id"
             )
 
-        return self.db.insert(
+        transaction_id = self.db.insert(
             "INSERT INTO transactions (family_id, user_id, category_id, kind, amount_cents, occurred_on, note) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (actor["family_id"], actor["id"], category_id, kind, amount_cents, day.isoformat(), note),
         )
+        self._audit(
+            actor,
+            "transaction.create",
+            "transaction",
+            transaction_id,
+            f"{kind} {amount_cents / 100:.2f} {category['name']} on {day.isoformat()}",
+        )
+        return transaction_id
 
     def delete_transaction(self, actor: dict[str, Any], transaction_id: int) -> None:
         actor = self._fresh(actor)
@@ -353,6 +442,14 @@ class BudgetService:
         if actor.get("role") != "admin" and int(row["user_id"]) != int(actor["id"]):
             raise AccessDenied("You can delete only your own transactions.")
         self.db.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
+        self._audit(
+            actor,
+            "transaction.delete",
+            "transaction",
+            transaction_id,
+            f"{row['kind']} {row['amount_cents'] / 100:.2f} on {row['occurred_on']}"
+            f" (owner #{row['user_id']})",
+        )
 
     # --------------------------------------------------------------- receipts
     def validate_receipt(self, content_type: str | None, file_size: int, original_name: str = "") -> int:
@@ -371,6 +468,33 @@ class BudgetService:
             raise ValidationError("The file name is too long.", "receipt")
         return size
 
+    def check_receipt_target(
+        self,
+        actor: dict[str, Any],
+        transaction_id: int,
+        *,
+        refresh: bool = True,
+    ) -> dict[str, Any]:
+        """Access rules that came with Alibek's receipt module.
+
+        A receipt belongs to an expense, and a member may attach it only to
+        their own expense. The interface calls this before writing the file, so
+        a rejected attachment never leaves an orphan file on disk.
+        """
+        if refresh:
+            actor = self._fresh(actor)
+        row = self.db.query_one(
+            "SELECT id, kind, user_id FROM transactions WHERE id = ? AND family_id = ?",
+            (transaction_id, actor["family_id"]),
+        )
+        if not row:
+            raise NotFound("Transaction not found in your family.")
+        if row["kind"] != "expense":
+            raise ValidationError("A receipt can only be attached to an expense.", "receipt")
+        if actor.get("role") != "admin" and int(row["user_id"]) != int(actor["id"]):
+            raise ValidationError("You can attach a receipt only to your own expense.", "receipt")
+        return dict(row)
+
     def add_receipt(
         self,
         actor: dict[str, Any],
@@ -382,17 +506,14 @@ class BudgetService:
     ) -> int:
         actor = self._fresh(actor)
         size = self.validate_receipt(content_type, file_size, original_name)
-        row = self.db.query_one(
-            "SELECT id FROM transactions WHERE id = ? AND family_id = ?",
-            (transaction_id, actor["family_id"]),
-        )
-        if not row:
-            raise NotFound("Transaction not found in your family.")
-        return self.db.insert(
+        self.check_receipt_target(actor, transaction_id, refresh=False)
+        receipt_id = self.db.insert(
             "INSERT INTO receipts (transaction_id, family_id, uploaded_by, original_name, stored_name, "
             "content_type, file_size) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (transaction_id, actor["family_id"], actor["id"], original_name, stored_name, content_type, size),
         )
+        self._audit(actor, "receipt.attach", "receipt", receipt_id, f"transaction #{transaction_id}: {original_name}")
+        return receipt_id
 
     def receipts_for(self, family_id: int, transaction_id: int) -> list[dict[str, Any]]:
         rows = self.db.query(

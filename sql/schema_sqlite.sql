@@ -58,6 +58,18 @@ CREATE TABLE IF NOT EXISTS receipts (
     created_at     TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Every change made by a family member: who did what, when, to which record.
+CREATE TABLE IF NOT EXISTS audit_log (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    family_id  INTEGER NOT NULL REFERENCES families (id) ON DELETE CASCADE,
+    user_id    INTEGER REFERENCES users (id) ON DELETE SET NULL,
+    action     TEXT    NOT NULL,
+    entity     TEXT    NOT NULL,
+    entity_id  INTEGER,
+    details    TEXT    NOT NULL DEFAULT '',
+    created_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS ix_transactions_family_date
     ON transactions (family_id, occurred_on DESC);
 
@@ -69,6 +81,9 @@ CREATE INDEX IF NOT EXISTS ix_users_family
 
 CREATE INDEX IF NOT EXISTS ix_receipts_transaction
     ON receipts (transaction_id);
+
+CREATE INDEX IF NOT EXISTS ix_audit_family_date
+    ON audit_log (family_id, created_at DESC);
 
 -- Same compatibility view as in schema_postgres.sql.
 CREATE VIEW IF NOT EXISTS user_balance AS

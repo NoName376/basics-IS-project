@@ -32,7 +32,7 @@ Windows, one click (installs everything on the first run):
 START.bat
 ```
 
-`CHECK.bat` runs the 43 unit tests and the 10 end-to-end checks — use it before the lesson.
+`CHECK.bat` runs the 48 unit tests and the 10 end-to-end checks — use it before the lesson.
 
 Manual way:
 
@@ -102,6 +102,7 @@ tools/
   abu_conformance.py    re-runs Abu's 9 defects against this build
   abu_cases.py          runs all 31 of Abu's test cases against this build
   import_alibek.py      imports Alibek's dump into the application schema
+  migrate_data.py       copies all records between two PostgreSQL databases
 docs/
   DB_CONTRACT.md        tables and columns the application expects
   ABU_31_CASES_RU.md    result of the 31-case run on the team build
@@ -109,7 +110,7 @@ docs/
   ALIBEK_INTEGRATION_RU.md  schema differences, connection string, migration plan
   TEAM_REQUESTS_RU.md   ready-to-send messages to Alibek and Abu
   DEMO_SCENARIO_RU.md   what to click and say at the weekly check
-tests/test_core.py      43 unit tests
+tests/test_core.py      48 unit tests
 selfcheck.py            10 end-to-end checks of the data path
 seed_demo.py            demo family generator
 ```
@@ -166,7 +167,7 @@ Not done yet (next iteration): TLS termination, database backups, audit log of d
 ## 8. Tests
 
 ```bat
-python -m unittest discover -s tests -v   :: 43 tests
+python -m unittest discover -s tests -v   :: 62 tests
 python selfcheck.py                       :: 10 end-to-end checks
 python tools/abu_conformance.py           :: Abu's 9 defects, re-checked here
 python tools/db_check.py                  :: database matches the schema contract

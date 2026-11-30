@@ -128,3 +128,17 @@ The migration is done when all four statements are true:
 2. `python seed_demo.py --reset` fills the PostgreSQL database without errors.
 3. `python selfcheck.py` prints `10/10 checks passed` on PostgreSQL.
 4. The sidebar of the running application shows **Backend: PostgreSQL**.
+
+
+## audit_log
+
+| column | type | meaning |
+|---|---|---|
+| id | BIGINT PK | row id |
+| family_id | BIGINT FK families | which family |
+| user_id | BIGINT FK users, nullable | who acted (NULL if the account was deleted) |
+| action | TEXT | transaction.create, transaction.delete, category.create, category.limit, category.archive, category.delete, member.role, member.active, receipt.attach |
+| entity | TEXT | transaction / category / user / receipt |
+| entity_id | BIGINT, nullable | id of the affected row |
+| details | TEXT | short human-readable summary |
+| created_at | TIMESTAMP | when it happened |
