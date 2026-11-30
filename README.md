@@ -36,7 +36,7 @@ Docs: [docs/ANALYSIS.md](docs/ANALYSIS.md) (aim, objectives, competitors, SWOT, 
 
 **Lecture:** Mon 16.00 - 19.00
 **Group:** 38
-**Team:** 8
+**Team:** 38
 **Project:** Family Budget Tracker
 **Repository:** https://github.com/NoName376/basics-IS-project
 

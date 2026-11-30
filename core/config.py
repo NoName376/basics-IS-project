@@ -25,7 +25,7 @@ URL_FILE = PROJECT_ROOT / "postgres_url.txt"
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "Family Budget Tracker"
-    team: str = "Team 8"
+    team: str = "Team 38"
     currency: str = "KZT"
     database_url: str | None = None
     sqlite_path: Path = DEFAULT_SQLITE_PATH
