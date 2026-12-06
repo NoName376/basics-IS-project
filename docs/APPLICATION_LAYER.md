@@ -10,12 +10,13 @@ layer; no screen runs SQL.
 
 | Screen | Function | Line | What the user does |
 |---|---|---|---|
-| Dashboard | `render_dashboard` | 401 | Sees the month, balance, budget alerts and recent activity |
-| Add transaction | `render_add_transaction` | 513 | Records an income or an expense, optionally with a receipt |
-| History | `render_history` | 632 | Filters, searches and exports the shared record |
-| Categories & budgets | `render_categories` | 748 | Admin sets a monthly limit per category |
-| Family members | `render_members` | 831 | Admin manages roles, access and the invite code |
-| Audit log | `render_audit` | 910 | Admin reads who changed what and when |
+| Dashboard | `render_dashboard` | 405 | Sees the month, balance, budget alerts and recent activity |
+| Add transaction | `render_add_transaction` | 517 | Records an income or an expense, optionally with a receipt |
+| History | `render_history` | 636 | Filters, searches and exports the shared record |
+| Search | `render_search` | 752 |
+| Categories & budgets | `render_categories` | 824 | Admin sets a monthly limit per category |
+| Family members | `render_members` | 907 | Admin manages roles, access and the invite code |
+| Audit log | `render_audit` | 986 | Admin reads who changed what and when |
 
 The navigation hides the admin screens from a member, but the real check is on the server:
 `BudgetService._require_admin` re-reads the user before every write.
