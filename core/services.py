@@ -575,6 +575,42 @@ class BudgetService:
             row["code"] = f"TX-{int(row['id']):06d}"
         return rows
 
+    def search_all(
+        self, actor: dict[str, Any], query: str, limit: int = 10
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Search three kinds of records at once: transactions, categories, members.
+
+        The interface asks one question and gets three answer lists, which is what
+        the demo needs: the same word ("food", "arman", "transport") finds a
+        transaction note, a category name and a family member.
+        """
+        actor = self._fresh(actor)
+        needle = (query or "").strip().lower()
+        result: dict[str, list[dict[str, Any]]] = {"transactions": [], "categories": [], "members": []}
+        if len(needle) < 2:
+            return result
+        like = f"%{needle}%"
+        result["transactions"] = self.list_transactions(actor["family_id"], search=needle, limit=limit)
+        result["categories"] = [
+            dict(row)
+            for row in self.db.query(
+                "SELECT id, name, kind, monthly_limit_cents, is_active FROM categories "
+                "WHERE family_id = ? AND LOWER(name) LIKE ? "
+                "ORDER BY is_active DESC, name LIMIT ?",
+                (actor["family_id"], like, limit),
+            )
+        ]
+        result["members"] = [
+            dict(row)
+            for row in self.db.query(
+                "SELECT id, full_name, email, role, is_active FROM users "
+                "WHERE family_id = ? AND (LOWER(full_name) LIKE ? OR LOWER(email) LIKE ?) "
+                "ORDER BY full_name LIMIT ?",
+                (actor["family_id"], like, like, limit),
+            )
+        ]
+        return result
+
     # --------------------------------------------------------------- analytics
     def month_summary(self, family_id: int, year: int, month: int) -> dict[str, Any]:
         start, end = month_bounds(year, month)

@@ -504,7 +504,13 @@ class TestInsights(BaseCase):
         self.add("Food", 11_000)
         self.add("Food", 90_000)  # far above the median -> unusual
         self.add("Transport", 5_000)
-        insights = build_insights(self.svc, self.admin["family_id"], date.today().year, date.today().month)
+        today = date.today()
+        # A fixed day keeps the forecast branch stable: on the 25th the pace is
+        # calm, on the 1st the same spending projects far above the limits.
+        insights = build_insights(
+            self.svc, self.admin["family_id"], today.year, today.month,
+            today=date(today.year, today.month, 25),
+        )
         keys = {item["key"] for item in insights}
         self.assertIn("insight.top_category", keys)
         self.assertIn("insight.unusual", keys)
@@ -582,6 +588,41 @@ class TestAudit(BaseCase):
         mine = self.svc.list_audit(self.admin, member_id=self.admin["id"])
         self.assertTrue(all(row["member"] == self.admin["full_name"] for row in mine))
         self.assertEqual(self.svc.list_audit(self.admin, member_id=self.member_user()["id"]), [])
+
+
+class TestSearch(BaseCase):
+    def test_one_query_returns_three_kinds_of_records(self):
+        self.svc.add_transaction(
+            self.admin, "expense", 5_000, self.cats["Food"]["id"], date.today(), "Magnum weekly groceries"
+        )
+        found = self.svc.search_all(self.admin, "food")
+        self.assertTrue(found["transactions"], "category name must match a transaction")
+        self.assertTrue(found["categories"], "category itself must be found")
+        self.assertEqual(found["categories"][0]["name"], "Food")
+
+    def test_finds_a_transaction_by_its_note(self):
+        self.svc.add_transaction(
+            self.admin, "expense", 2_000, self.cats["Food"]["id"], date.today(), "coffee with Aigerim"
+        )
+        found = self.svc.search_all(self.admin, "coffee")
+        self.assertEqual(len(found["transactions"]), 1)
+        self.assertIn("coffee", found["transactions"][0]["note"])
+
+    def test_finds_a_member_by_name_and_email(self):
+        by_name = self.svc.search_all(self.admin, "arman")
+        self.assertTrue(by_name["members"])
+        by_email = self.svc.search_all(self.admin, "arman@test.kz")
+        self.assertTrue(by_email["members"])
+
+    def test_short_query_returns_nothing(self):
+        found = self.svc.search_all(self.admin, "f")
+        self.assertEqual(found, {"transactions": [], "categories": [], "members": []})
+
+    def test_another_family_is_not_visible(self):
+        other = self.svc.register_family("Other Family", "Zhanel Other", "zhanel@other.kz", "Secret123")
+        found = self.svc.search_all(other, "arman")
+        self.assertFalse(found["members"], "a stranger must not find our members")
+        self.assertFalse(found["transactions"])
 
 
 if __name__ == "__main__":

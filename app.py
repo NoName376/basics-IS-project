@@ -55,6 +55,7 @@ NAV_ITEMS = [
     "Dashboard",
     "Add transaction",
     "History",
+    "Search",
     "Categories & budgets",
     "Family members",
     "Audit log",
@@ -63,6 +64,7 @@ NAV_KEYS = {
     "Dashboard": "nav.dashboard",
     "Add transaction": "nav.add",
     "History": "nav.history",
+    "Search": "nav.search",
     "Categories & budgets": "nav.categories",
     "Family members": "nav.members",
     "Audit log": "nav.audit",
@@ -389,6 +391,8 @@ def render_app(svc: BudgetService, db: Database, user: dict[str, Any]) -> None:
         render_add_transaction(svc, user)
     elif page == "History":
         render_history(svc, user)
+    elif page == "Search":
+        render_search(svc, user)
     elif page == "Categories & budgets":
         render_categories(svc, user)
     elif page == "Family members":
@@ -742,6 +746,78 @@ def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
                 else:
                     flash("success", tr("hist.deleted"))
                     st.rerun()
+
+
+# --------------------------------------------------------------------------- search
+def render_search(svc: BudgetService, user: dict[str, Any]) -> None:
+    st.markdown(f"## {tr('search.title')}")
+    st.caption(tr("search.hint"))
+
+    query = st.text_input(
+        tr("search.placeholder"),
+        placeholder=tr("search.example"),
+        label_visibility="collapsed",
+    )
+    if len((query or "").strip()) < 2:
+        st.info(tr("search.too_short"))
+        return
+
+    found = svc.search_all(user, query)
+    total = sum(len(rows) for rows in found.values())
+    if not total:
+        st.info(tr("search.nothing"))
+        return
+    st.caption(tr("search.found", count=total))
+
+    if found["transactions"]:
+        st.markdown(f"### {tr('search.transactions')} · {len(found['transactions'])}")
+        table = pd.DataFrame(
+            [
+                {
+                    tr("hist.col_id"): row["code"],
+                    tr("hist.col_date"): full_date(row["occurred_on"]),
+                    tr("hist.col_type"): tr("add.income") if row["kind"] == "income" else tr("add.expense"),
+                    tr("hist.col_category"): row["category"],
+                    tr("hist.col_member"): row["member"],
+                    tr("hist.col_amount"): money(row["amount_cents"]),
+                    tr("hist.col_note"): row["note"],
+                }
+                for row in found["transactions"]
+            ]
+        )
+        st.dataframe(table, use_container_width=True, hide_index=True)
+
+    if found["categories"]:
+        st.markdown(f"### {tr('search.categories')} · {len(found['categories'])}")
+        table = pd.DataFrame(
+            [
+                {
+                    tr("search.col_name"): row["name"],
+                    tr("search.col_kind"): tr("add.income") if row["kind"] == "income" else tr("add.expense"),
+                    tr("search.col_limit"): money(int(row["monthly_limit_cents"]))
+                    if row["monthly_limit_cents"]
+                    else tr("search.no_limit"),
+                    tr("search.col_status"): tr("search.active") if int(row["is_active"]) else tr("search.archived"),
+                }
+                for row in found["categories"]
+            ]
+        )
+        st.dataframe(table, use_container_width=True, hide_index=True)
+
+    if found["members"]:
+        st.markdown(f"### {tr('search.members')} · {len(found['members'])}")
+        table = pd.DataFrame(
+            [
+                {
+                    tr("mem.col_name"): row["full_name"],
+                    tr("mem.col_email"): row["email"],
+                    tr("search.col_role"): tr("mem.admin") if row["role"] == "admin" else tr("mem.member"),
+                    tr("search.col_status"): tr("mem.active") if int(row["is_active"]) else tr("mem.deactivated"),
+                }
+                for row in found["members"]
+            ]
+        )
+        st.dataframe(table, use_container_width=True, hide_index=True)
 
 
 # --------------------------------------------------------------------------- categories

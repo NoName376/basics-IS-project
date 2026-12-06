@@ -363,6 +363,44 @@ TRANSLATIONS.update({
     "dash.manage_budgets": {"en": "Manage limits", "ru": "Настроить лимиты", "kk": "Шектеулерді реттеу"},
 })
 
+TRANSLATIONS.update({
+    "nav.search": {"en": "Search", "ru": "Поиск", "kk": "Іздеу"},
+    "search.title": {"en": "Search", "ru": "Поиск", "kk": "Іздеу"},
+    "search.hint": {
+        "en": "One query across three kinds of records: transactions, categories and family members.",
+        "ru": "Один запрос по трём видам записей: операции, категории и участники семьи.",
+        "kk": "Бір сұрау үш түрлі жазба бойынша: операциялар, санаттар және отбасы мүшелері.",
+    },
+    "search.placeholder": {"en": "What are you looking for?", "ru": "Что ищете?", "kk": "Нені іздейсіз?"},
+    "search.example": {"en": "food, transport, arman", "ru": "еда, транспорт, арман", "kk": "тамақ, көлік, арман"},
+    "search.too_short": {
+        "en": "Type at least two characters.",
+        "ru": "Введите минимум два символа.",
+        "kk": "Кемінде екі таңба енгізіңіз.",
+    },
+    "search.nothing": {
+        "en": "Nothing found for this query.",
+        "ru": "По этому запросу ничего не найдено.",
+        "kk": "Бұл сұрау бойынша ештеңе табылмады.",
+    },
+    "search.found": {
+        "en": "{count} records found",
+        "ru": "Найдено записей: {count}",
+        "kk": "Табылған жазбалар: {count}",
+    },
+    "search.transactions": {"en": "Transactions", "ru": "Операции", "kk": "Операциялар"},
+    "search.categories": {"en": "Categories", "ru": "Категории", "kk": "Санаттар"},
+    "search.members": {"en": "Family members", "ru": "Участники семьи", "kk": "Отбасы мүшелері"},
+    "search.col_name": {"en": "Name", "ru": "Название", "kk": "Атауы"},
+    "search.col_kind": {"en": "Kind", "ru": "Тип", "kk": "Түрі"},
+    "search.col_limit": {"en": "Monthly limit", "ru": "Месячный лимит", "kk": "Айлық шектеу"},
+    "search.col_status": {"en": "Status", "ru": "Статус", "kk": "Мәртебесі"},
+    "search.col_role": {"en": "Role", "ru": "Роль", "kk": "Рөлі"},
+    "search.active": {"en": "active", "ru": "активна", "kk": "белсенді"},
+    "search.archived": {"en": "archived", "ru": "в архиве", "kk": "мұрағатта"},
+    "search.no_limit": {"en": "no limit", "ru": "без лимита", "kk": "шектеусіз"},
+})
+
 def t(key: str, language: str = DEFAULT_LANGUAGE, **params: Any) -> str:
     """Translate a key and substitute {placeholders}."""
     entry = TRANSLATIONS.get(key, {})
