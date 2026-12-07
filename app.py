@@ -32,7 +32,7 @@ except Exception:  # noqa: BLE001 - no secrets file locally
 from core.config import load_settings
 from core.db import Database
 from core.export import transactions_to_csv
-from core.i18n import DEFAULT_LANGUAGE, LANGUAGES, month_label, t
+from core.i18n import DEFAULT_LANGUAGE, LANGUAGES, category_label, month_label, t
 from core.insights import build_insights
 from core.presentation import budget_rows_html, trend_html
 from core.report import monthly_report_csv
@@ -479,7 +479,7 @@ def render_dashboard(svc: BudgetService, user: dict[str, Any]) -> None:
         st.markdown(f"#### {tr('dash.budgets')}")
         st.caption(tr("dash.budgets_hint"))
         if budgets:
-            st.markdown(budget_rows_html(budgets), unsafe_allow_html=True)
+            st.markdown(budget_rows_html(budgets, label=lambda name: category_label(name, lang())), unsafe_allow_html=True)
         else:
             st.info(tr("dash.empty"))
 
@@ -487,13 +487,24 @@ def render_dashboard(svc: BudgetService, user: dict[str, Any]) -> None:
         st.markdown(f"#### {tr('dash.insights')}")
         st.caption(tr("dash.insights_hint"))
         for insight in build_insights(svc, user["family_id"], year, month):
-            st.markdown(f"- {tr(insight['key'], **insight['params'])}")
+            params = dict(insight["params"])
+            if "category" in params:
+                params["category"] = category_label(str(params["category"]), lang())
+            st.markdown(f"- {tr(insight['key'], **params)}")
 
     st.write("")
     with st.container(border=True):
         st.markdown(f"#### {tr('dash.trend')}")
         st.caption(tr("dash.trend_hint"))
-        st.markdown(trend_html(trend), unsafe_allow_html=True)
+        st.markdown(
+            trend_html(
+                trend,
+                settings.currency,
+                income_label=tr("dash.income"),
+                expense_label=tr("dash.expenses"),
+            ),
+            unsafe_allow_html=True,
+        )
 
     st.write("")
     st.markdown(f"### {tr('dash.recent')}")
@@ -509,7 +520,7 @@ def render_dashboard(svc: BudgetService, user: dict[str, Any]) -> None:
                 {
                     "Date": full_date(row["occurred_on"]),
                     "Type": row["kind"].title(),
-                    "Category": row["category"],
+                    "Category": category_label(row["category"], lang()),
                     "Member": row["member"],
                     "Amount": money(row["amount_cents"] * (1 if row["kind"] == "income" else -1)),
                     "Note": row["note"],
@@ -546,7 +557,7 @@ def render_add_transaction(svc: BudgetService, user: dict[str, Any]) -> None:
                 amount = st.number_input(
                     tr("add.amount"), min_value=0.0, step=500.0, format="%.2f", key=f"amt_{version}"
                 )
-                name_to_id = {c["name"]: c["id"] for c in pool}
+                name_to_id = {category_label(c["name"], lang()): c["id"] for c in pool}
                 chosen_name = st.selectbox(
                     tr("add.category"),
                     list(name_to_id) or [tr("add.no_categories")],
@@ -564,11 +575,14 @@ def render_add_transaction(svc: BudgetService, user: dict[str, Any]) -> None:
                     type=["png", "jpg", "jpeg", "pdf"],
                     key=f"receipt_{version}",
                 )
+                allow_duplicate = st.checkbox(tr("add.allow_duplicate"), key=f"dup_{version}")
                 submitted = st.form_submit_button(tr("add.save"), type="primary", use_container_width=True)
 
         if submitted:
             try:
-                transaction_id = svc.add_transaction(user, kind, amount, category_id, occurred, note)
+                transaction_id = svc.add_transaction(
+                    user, kind, amount, category_id, occurred, note, allow_duplicate=allow_duplicate
+                )
                 if receipt is not None:
                     data = receipt.getvalue()
                     # All checks run before the file is written: a rejected
@@ -593,13 +607,16 @@ def render_add_transaction(svc: BudgetService, user: dict[str, Any]) -> None:
                         target.unlink(missing_ok=True)
                         raise
             except ValidationError as exc:
-                st.error(exc.message)
+                if getattr(exc, "field", "") == "duplicate":
+                    st.warning(tr("add.duplicate_warning"))
+                else:
+                    st.error(exc.message)
                 if "transaction_id" in locals():
                     st.caption(tr("add.receipt_failed"))
                     st.session_state["tx_version"] = version + 1
             else:
                 st.session_state["tx_version"] = version + 1
-                selected = next((c["name"] for c in pool if c["id"] == category_id), tr("add.category"))
+                selected = chosen_name if category_id else tr("add.category")
                 suffix = tr("add.with_receipt") if receipt is not None else ""
                 flash(
                     "success",
@@ -650,7 +667,10 @@ def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
     period = period_labels[c1.selectbox(tr("hist.period"), list(period_labels), index=0)]
     kind_labels = {tr("hist.all"): "All", tr("hist.expenses"): "Expenses", tr("hist.income"): "Income"}
     kind_filter = kind_labels[c2.selectbox(tr("hist.type"), list(kind_labels))]
-    category_filter = c3.selectbox(tr("hist.category"), [tr("hist.all")] + sorted({c["name"] for c in categories}))
+    category_filter = c3.selectbox(
+        tr("hist.category"),
+        [tr("hist.all")] + sorted({category_label(c["name"], lang()) for c in categories}),
+    )
     search = c4.text_input(tr("hist.search"), placeholder=tr("hist.search_ph"))
 
     today = date.today()
@@ -667,7 +687,9 @@ def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
     kind = None if kind_filter == "All" else ("expense" if kind_filter == "Expenses" else "income")
     category_id = None
     if category_filter != tr("hist.all"):
-        category_id = next((c["id"] for c in categories if c["name"] == category_filter), None)
+        category_id = next(
+            (c["id"] for c in categories if category_label(c["name"], lang()) == category_filter), None
+        )
 
     rows = svc.list_transactions(
         user["family_id"], start=start, end=end, kind=kind, category_id=category_id, search=search
@@ -692,7 +714,7 @@ def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
                 tr("hist.col_id"): row["code"],
                 tr("hist.col_date"): full_date(row["occurred_on"]),
                 tr("hist.col_type"): tr("add.income") if row["kind"] == "income" else tr("add.expense"),
-                tr("hist.col_category"): row["category"],
+                tr("hist.col_category"): category_label(row["category"], lang()),
                 tr("hist.col_member"): row["member"],
                 tr("hist.col_amount"): money(row["amount_cents"]),
                 tr("hist.col_receipt"): "📎" if row.get("has_receipt") else "—",
@@ -741,7 +763,7 @@ def render_history(svc: BudgetService, user: dict[str, Any]) -> None:
     with manage:
         with st.expander(tr("hist.delete")):
             options = {
-                f'{r["code"]} · {full_date(r["occurred_on"])} · {r["category"]} · {money(r["amount_cents"])}': r["id"]
+                f'{r["code"]} · {full_date(r["occurred_on"])} · {category_label(r["category"], lang())} · {money(r["amount_cents"])}': r["id"]
                 for r in rows
             }
             label = st.selectbox(tr("hist.row"), list(options), label_visibility="collapsed")
@@ -784,7 +806,7 @@ def render_search(svc: BudgetService, user: dict[str, Any]) -> None:
                     tr("hist.col_id"): row["code"],
                     tr("hist.col_date"): full_date(row["occurred_on"]),
                     tr("hist.col_type"): tr("add.income") if row["kind"] == "income" else tr("add.expense"),
-                    tr("hist.col_category"): row["category"],
+                    tr("hist.col_category"): category_label(row["category"], lang()),
                     tr("hist.col_member"): row["member"],
                     tr("hist.col_amount"): money(row["amount_cents"]),
                     tr("hist.col_note"): row["note"],
@@ -841,7 +863,8 @@ def render_categories(svc: BudgetService, user: dict[str, Any]) -> None:
         st.markdown(f"#### {tr('cat.limits')}")
         st.caption(month_label(year, month, lang()))
         st.markdown(
-            budget_rows_html(budgets) or f"<p class='fbt-sub'>{html.escape(tr('cat.no_expenses'))}</p>",
+            budget_rows_html(budgets, label=lambda name: category_label(name, lang()))
+            or f"<p class='fbt-sub'>{html.escape(tr('cat.no_expenses'))}</p>",
             unsafe_allow_html=True,
         )
 
@@ -854,7 +877,7 @@ def render_categories(svc: BudgetService, user: dict[str, Any]) -> None:
         with st.container(border=True):
             with st.form(f"limit_form_{version}"):
                 st.markdown(f"#### {tr('cat.change_limit')}")
-                options = {c["name"]: c["id"] for c in categories if c["kind"] == "expense"}
+                options = {category_label(c["name"], lang()): c["id"] for c in categories if c["kind"] == "expense"}
                 if not options:
                     st.caption(tr("cat.create_first"))
                 else:
@@ -898,7 +921,7 @@ def render_categories(svc: BudgetService, user: dict[str, Any]) -> None:
         if active:
             with st.expander(tr("cat.archive")):
                 st.caption(tr("cat.archive_hint"))
-                labels = {c["name"]: c["id"] for c in active}
+                labels = {category_label(c["name"], lang()): c["id"] for c in active}
                 chosen = st.selectbox(tr("cat.category"), list(labels))
                 if st.button(tr("cat.archive_btn"), key="archive_btn"):
                     try:

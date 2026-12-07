@@ -389,6 +389,17 @@ class BudgetService:
             self._audit(actor, "category.delete", "category", category_id, f"{category['name']} (no rows)")
 
     # ------------------------------------------------------------ transactions
+    def find_similar_expense(
+        self, family_id: int, amount_cents: int, category_id: int, occurred_on: str
+    ) -> dict[str, Any] | None:
+        """The row that would make a new expense an accidental duplicate."""
+        row = self.db.query_one(
+            "SELECT id, occurred_on FROM transactions WHERE family_id = ? AND kind = 'expense' "
+            "AND amount_cents = ? AND category_id = ? AND occurred_on = ?",
+            (family_id, amount_cents, category_id, occurred_on),
+        )
+        return dict(row) if row else None
+
     def add_transaction(
         self,
         actor: dict[str, Any],
@@ -397,6 +408,7 @@ class BudgetService:
         category_id: int,
         occurred_on: str | date,
         note: str | None = "",
+        allow_duplicate: bool = False,
     ) -> int:
         if kind not in ("expense", "income"):
             raise ValidationError("Choose expense or income.", "kind")
@@ -416,6 +428,17 @@ class BudgetService:
             raise ValidationError(
                 f'"{category["name"]}" is {article} {category["kind"]} category, not {kind}.', "category_id"
             )
+
+        if kind == "expense" and not allow_duplicate:
+            # A double click used to save the same expense twice. The family may
+            # still confirm a real second purchase with allow_duplicate=True.
+            similar = self.find_similar_expense(
+                actor["family_id"], amount_cents, category_id, day.isoformat()
+            )
+            if similar:
+                raise ValidationError(
+                    "A similar expense already exists for this amount, category and date.", "duplicate"
+                )
 
         transaction_id = self.db.insert(
             "INSERT INTO transactions (family_id, user_id, category_id, kind, amount_cents, occurred_on, note) "

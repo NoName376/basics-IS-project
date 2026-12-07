@@ -122,7 +122,7 @@ def f05(c):
 
 
 def f06(c):
-    future = (date.today() + timedelta(days=30)).isoformat()
+    future = (TODAY + timedelta(days=30)).isoformat()
     ok, msg = _rejected(lambda: c.add_expense(900, day=future))
     return _ok(ok and "future" in msg.lower(), msg)
 

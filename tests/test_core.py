@@ -21,7 +21,16 @@ TMP_ROOT = Path(__file__).resolve().parent / "_tmp"
 
 from core.db import Database
 from core.export import transactions_to_csv
-from core.i18n import LANGUAGES, TRANSLATIONS, missing_keys, month_label, placeholder_mismatches, t
+from core.i18n import (
+    CATEGORY_NAMES,
+    LANGUAGES,
+    TRANSLATIONS,
+    category_label,
+    missing_keys,
+    month_label,
+    placeholder_mismatches,
+    t,
+)
 from core.insights import build_insights
 from core.presentation import budget_rows_html, trend_html
 from core.report import monthly_report_csv
@@ -496,6 +505,22 @@ class TestI18n(unittest.TestCase):
             i18n.TRANSLATIONS[key]["kk"] = original
 
 
+class TestCategoryLabels(unittest.TestCase):
+    def test_default_categories_are_translated(self):
+        self.assertEqual(category_label("Food", "kk"), "Азық-түлік")
+        self.assertEqual(category_label("Food", "ru"), "Еда")
+        self.assertEqual(category_label("Food", "en"), "Food")
+
+    def test_unknown_or_renamed_category_stays_as_typed(self):
+        self.assertEqual(category_label("Питомцы", "kk"), "Питомцы")
+        self.assertEqual(category_label("My category", "ru"), "My category")
+
+    def test_every_default_category_has_both_languages(self):
+        for name, entry in CATEGORY_NAMES.items():
+            self.assertTrue(entry.get("ru"), name)
+            self.assertTrue(entry.get("kk"), name)
+
+
 class TestInsights(BaseCase):
     def test_rich_month_gives_several_insights(self):
         self.add("Salary", 300_000, kind="income")
@@ -531,6 +556,22 @@ class TestInsights(BaseCase):
 
 
 class TestConfig(unittest.TestCase):
+    def test_force_sqlite_overrides_the_url_file(self):
+        import core.config as config
+
+        old_file = config.URL_FILE
+        config.URL_FILE = TMP_ROOT / "postgres_url_force.txt"
+        try:
+            config.URL_FILE.write_text("postgresql://from-file", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"FBT_FORCE_SQLITE": "1"}):
+                self.assertIsNone(config.load_settings().database_url)
+            os.environ.pop("FBT_FORCE_SQLITE", None)
+            self.assertEqual(config.load_settings().database_url, "postgresql://from-file")
+        finally:
+            config.URL_FILE = old_file
+            os.environ.pop("FBT_FORCE_SQLITE", None)
+
+
     def test_connection_is_read_from_env_first(self):
         import core.config as config
 
@@ -623,6 +664,31 @@ class TestSearch(BaseCase):
         found = self.svc.search_all(other, "arman")
         self.assertFalse(found["members"], "a stranger must not find our members")
         self.assertFalse(found["transactions"])
+
+
+class TestDuplicateGuard(BaseCase):
+    def test_second_identical_expense_is_refused(self):
+        self.add("Food", 5_000)
+        with self.assertRaises(ValidationError) as caught:
+            self.add("Food", 5_000)
+        self.assertEqual(caught.exception.field, "duplicate")
+        rows = [row for row in self.svc.list_transactions(self.admin["family_id"]) if row["amount_cents"] == 500_000]
+        self.assertEqual(len(rows), 1, "only one row must exist after the refused save")
+
+    def test_allow_duplicate_saves_the_second_purchase(self):
+        self.add("Food", 5_000)
+        transaction_id = self.svc.add_transaction(
+            self.admin, "expense", 5_000, self.cats["Food"]["id"], date.today(), "", allow_duplicate=True
+        )
+        self.assertIsInstance(transaction_id, int)
+        rows = [row for row in self.svc.list_transactions(self.admin["family_id"]) if row["amount_cents"] == 500_000]
+        self.assertEqual(len(rows), 2)
+
+    def test_different_amount_on_the_same_day_is_not_a_duplicate(self):
+        self.add("Food", 5_000)
+        self.add("Food", 5_100)  # must not raise
+        rows = self.svc.list_transactions(self.admin["family_id"])
+        self.assertEqual(len(rows), 2)
 
 
 if __name__ == "__main__":

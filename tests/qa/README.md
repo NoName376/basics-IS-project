@@ -16,14 +16,6 @@ not modify the repository.
 
 ## How to run
 
-From the repository root, one command runs everything:
-
-`at
-RUN_TESTS.bat
-`
-
-It runs the 81 unit tests, the end-to-end self check and both QA suites. Manually:
-
 ```bat
 python -m pip install -r requirements.txt
 python -m pip install streamlit pandas

@@ -45,7 +45,7 @@ Demo accounts after `python seed_demo.py --reset`:
 | Family admin | `arman@family.kz` | `Demo1234` |
 | Family member | `aigerim@family.kz` | `Demo1234` |
 
-Checks before a demo: `python -m unittest discover -s tests` (81 tests) and `python selfcheck.py`
+Checks before a demo: `python -m unittest discover -s tests` (88 tests) and `python selfcheck.py`
 (10 end-to-end checks).
 
 ## Demo components

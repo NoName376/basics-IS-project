@@ -48,7 +48,13 @@ def _url_from_file() -> str | None:
 
 
 def load_settings() -> Settings:
-    database_url = (os.getenv("DATABASE_URL") or "").strip() or _url_from_file()
+    # The demo launcher sets FBT_FORCE_SQLITE=1 so the local file is used even
+    # when postgres_url.txt is present. No file renaming, so a closed window
+    # can never leave the project without its cloud connection.
+    if os.getenv("FBT_FORCE_SQLITE", "").strip() == "1":
+        database_url = None
+    else:
+        database_url = (os.getenv("DATABASE_URL") or "").strip() or _url_from_file()
     return Settings(
         currency=os.getenv("FBT_CURRENCY", "KZT").strip().upper() or "KZT",
         database_url=database_url,

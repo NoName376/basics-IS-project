@@ -15,9 +15,10 @@ from .validators import format_money
 STATUS_CLASS = {"ok": "fill-ok", "warning": "fill-warning", "over": "fill-over"}
 
 
-def budget_rows_html(rows: list[dict[str, Any]], currency: str = "KZT") -> str:
+def budget_rows_html(rows: list[dict[str, Any]], currency: str = "KZT", label=None) -> str:
     blocks: list[str] = []
     for row in rows:
+        name = label(row["name"]) if label else row["name"]
         if row["limit_cents"]:
             percent = row["percent"] or 0
             width = min(percent, 100)
@@ -34,22 +35,27 @@ def budget_rows_html(rows: list[dict[str, Any]], currency: str = "KZT") -> str:
             note = "No monthly limit set"
         blocks.append(
             '<div class="budget-head">'
-            f'<span>{html.escape(str(row["name"]))}</span><span>{html.escape(right)}</span></div>'
+            f'<span>{html.escape(str(name))}</span><span>{html.escape(right)}</span></div>'
             f'<div class="budget-track"><div class="budget-fill {css}" style="width:{width:.1f}%"></div></div>'
             f'<div class="budget-note">{html.escape(note)}</div>'
         )
     return "".join(blocks)
 
 
-def trend_html(trend: list[dict[str, Any]], currency: str = "KZT") -> str:
+def trend_html(
+    trend: list[dict[str, Any]],
+    currency: str = "KZT",
+    income_label: str = "Income",
+    expense_label: str = "Expenses",
+) -> str:
     peak = max((max(row["income_cents"], row["expense_cents"]) for row in trend), default=0) or 1
     columns: list[str] = []
     for row in trend:
         income_height = row["income_cents"] / peak * 100
         expense_height = row["expense_cents"] / peak * 100
         tooltip = (
-            f'{row["label"]}: income {format_money(row["income_cents"], currency)}, '
-            f'expenses {format_money(row["expense_cents"], currency)}'
+            f'{row["label"]}: {income_label} {format_money(row["income_cents"], currency)}, '
+            f'{expense_label} {format_money(row["expense_cents"], currency)}'
         )
         columns.append(
             f'<div class="trend-col" title="{html.escape(tooltip)}">'
@@ -60,10 +66,10 @@ def trend_html(trend: list[dict[str, Any]], currency: str = "KZT") -> str:
             f'<div class="trend-label">{html.escape(str(row["short_label"]))}</div>'
             "</div>"
         )
-    return (
-        '<div class="trend-plot">' + "".join(columns) + "</div>"
+    legend = (
         '<div class="trend-legend">'
-        '<span><span class="legend-dot" style="background:#0F766E"></span>Income</span>'
-        '<span><span class="legend-dot" style="background:#F04438"></span>Expenses</span>'
+        f'<span><span class="legend-dot" style="background:#0F766E"></span>{html.escape(income_label)}</span>'
+        f'<span><span class="legend-dot" style="background:#F04438"></span>{html.escape(expense_label)}</span>'
         "</div>"
     )
+    return '<div class="trend-plot">' + "".join(columns) + "</div>" + legend

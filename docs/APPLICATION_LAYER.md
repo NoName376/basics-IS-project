@@ -57,7 +57,7 @@ read naturally in three languages.
 ## 5. Checks
 
 ```
-python -m unittest discover -s tests     # 81 tests
+python -m unittest discover -s tests     # 88 tests
 python selfcheck.py                      # 10 end-to-end checks
 ```
 

@@ -1,0 +1,32 @@
+Family Budget Tracker — Team 38
+Build date: 2026-12-07
+
+Last commits:
+7360424 Localise the chart legend, refine Kazakh wording and block duplicate expenses
+a1f8e0d Show the twelve default category names in Russian and Kazakh
+1c97b7e Hide admin-only screens from the member menu
+108cabd Hide the Streamlit toolbar so demos show only the application
+63557e6 Add interface screenshots to the documentation
+c597a0e Update the screen map after adding the search screen
+
+Quick start
+-----------
+1. Python 3.12+ and pip.
+2. Double-click START.bat  (Windows), or:
+       python -m pip install -r requirements.txt
+       python seed_demo.py --reset
+       streamlit run app.py
+3. Browser: http://localhost:8501
+
+Demo accounts (after seed_demo.py):
+    admin   arman@family.kz    / Demo1234
+    member  aigerim@family.kz  / Demo1234
+
+The application runs on a local SQLite file by default.
+To use PostgreSQL, put the connection string into postgres_url.txt
+(one line) or set DATABASE_URL. The file is NOT included in this archive.
+
+Checks
+------
+    python -m unittest discover -s tests   -> 88 tests
+    python selfcheck.py                    -> 10 end-to-end checks

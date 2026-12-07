@@ -21,8 +21,8 @@ _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 TRANSLATIONS: dict[str, dict[str, str]] = {
     # ---- navigation and shell
     "nav.dashboard": {"en": "Dashboard", "ru": "Дашборд", "kk": "Басты бет"},
-    "nav.add": {"en": "Add transaction", "ru": "Добавить операцию", "kk": "Операция қосу"},
-    "nav.history": {"en": "History", "ru": "История", "kk": "Тарих"},
+    "nav.add": {"en": "Add transaction", "ru": "Добавить операцию", "kk": "Жазба қосу"},
+    "nav.history": {"en": "History", "ru": "История", "kk": "Жазбалар тарихы"},
     "nav.categories": {"en": "Categories & budgets", "ru": "Категории и лимиты", "kk": "Санаттар мен шектеулер"},
     "nav.members": {"en": "Family members", "ru": "Участники семьи", "kk": "Отбасы мүшелері"},
     "shell.admin": {"en": "Family admin", "ru": "Администратор семьи", "kk": "Отбасы әкімшісі"},
@@ -47,8 +47,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "kk": "Тіркелу жабық отбасы кеңістігін жасайды. Қалғандары алты таңбалы шақыру кодымен қосылады — бөгде адам қаржы тарихыңызды көрмейді.",
     },
     "auth.signin": {"en": "Sign in", "ru": "Войти", "kk": "Кіру"},
-    "auth.signup": {"en": "Create account", "ru": "Создать аккаунт", "kk": "Аккаунт жасау"},
-    "auth.welcome": {"en": "Welcome back", "ru": "С возвращением", "kk": "Қайта келуіңізбен"},
+    "auth.signup": {"en": "Create account", "ru": "Создать аккаунт", "kk": "Тіркелу"},
+    "auth.welcome": {"en": "Welcome", "ru": "Добро пожаловать", "kk": "Қош келдіңіз"},
     "auth.email": {"en": "E-mail", "ru": "Электронная почта", "kk": "Электрондық пошта"},
     "auth.password": {"en": "Password", "ru": "Пароль", "kk": "Құпия сөз"},
     "auth.password_help": {
@@ -73,13 +73,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     },
 
     # ---- page headers
-    "page.add": {"en": "Add transaction", "ru": "Добавить операцию", "kk": "Операция қосу"},
+    "page.add": {"en": "Add transaction", "ru": "Добавить операцию", "kk": "Жазба қосу"},
     "page.add_hint": {
         "en": "Record a purchase or an income. The rule check runs before anything is written to the database.",
         "ru": "Запишите покупку или доход. Проверки выполняются до записи в базу.",
         "kk": "Сатып алуды немесе кірісті жазыңыз. Тексерулер дерекқорға жазуға дейін орындалады.",
     },
-    "page.history": {"en": "Transaction history", "ru": "История операций", "kk": "Операциялар тарихы"},
+    "page.history": {"en": "Transaction history", "ru": "История операций", "kk": "Жазбалар тарихы"},
     "page.history_hint": {
         "en": "Filter the shared record, check a single row and export it for a family meeting.",
         "ru": "Фильтруйте общую историю, проверяйте отдельные записи и выгружайте их для семейного совета.",
@@ -100,26 +100,26 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "dash.income": {"en": "Income", "ru": "Доходы", "kk": "Кірістер"},
     "dash.expenses": {"en": "Expenses", "ru": "Расходы", "kk": "Шығыстар"},
     "dash.balance": {"en": "Month balance", "ru": "Баланс за месяц", "kk": "Айлық баланс"},
-    "dash.savings": {"en": "Savings rate", "ru": "Норма сбережений", "kk": "Жинақ нормасы"},
+    "dash.savings": {"en": "Savings rate", "ru": "Норма сбережений", "kk": "Жинақтау деңгейі"},
     "dash.vs_prev": {"en": "vs previous month", "ru": "к прошлому месяцу", "kk": "өткен аймен салыстырғанда"},
-    "dash.all_time": {"en": "All-time balance", "ru": "Баланс за всё время", "kk": "Барлық уақыт балансы"},
+    "dash.all_time": {"en": "All-time balance", "ru": "Баланс за всё время", "kk": "Жалпы баланс"},
     "dash.tx_count": {"en": "transactions this month", "ru": "операций за месяц", "kk": "айдағы операциялар"},
     "dash.budgets": {"en": "Category budgets", "ru": "Лимиты по категориям", "kk": "Санат шектеулері"},
     "dash.budgets_hint": {
         "en": "Spending against the monthly limit set by the admin.",
         "ru": "Расход против месячного лимита, который задал администратор.",
-        "kk": "Әкімші белгілеген айлық шектеуге қарсы шығыс.",
+        "kk": "Әкімші белгілеген айлық шектеуге сәйкес шығыс.",
     },
     "dash.trend": {"en": "Income and expenses", "ru": "Доходы и расходы", "kk": "Кірістер мен шығыстар"},
     "dash.trend_hint": {"en": "Last six months. Hover a column to see exact values.", "ru": "Последние шесть месяцев. Наведите на столбец, чтобы увидеть точные суммы.", "kk": "Соңғы алты ай. Нақты соманы көру үшін бағанды нұсқаңыз."},
     "dash.recent": {"en": "Recent activity", "ru": "Последние операции", "kk": "Соңғы операциялар"},
     "dash.empty": {"en": "No transactions yet. Add the first expense to start the history.", "ru": "Операций пока нет. Добавьте первый расход, чтобы начать историю.", "kk": "Әзірге операция жоқ. Тарихты бастау үшін алғашқы шығысты қосыңыз."},
     "dash.report": {"en": "Download monthly report (CSV)", "ru": "Скачать отчёт за месяц (CSV)", "kk": "Айлық есепті жүктеу (CSV)"},
-    "dash.insights": {"en": "What the numbers say", "ru": "О чём говорят цифры", "kk": "Сандар не дейді"},
+    "dash.insights": {"en": "What the numbers say", "ru": "О чём говорят цифры", "kk": "Талдау"},
     "dash.insights_hint": {
         "en": "Generated from the database, not typed by hand.",
         "ru": "Сгенерировано из базы данных, а не написано вручную.",
-        "kk": "Дерекқордан жасалған, қолмен жазылмаған.",
+        "kk": "Дерекқор негізінде автоматты түрде жасалды",
     },
 
     # ---- insights
@@ -239,7 +239,7 @@ TRANSLATIONS.update({
     "hist.file_missing": {"en": "The file is missing on disk.", "ru": "Файл не найден на диске.", "kk": "Файл дискіде табылмады."},
     "hist.open_pdf": {"en": "Open the PDF receipt", "ru": "Открыть PDF-чек", "kk": "PDF түбіртекті ашу"},
     "hist.download_csv": {"en": "Download CSV", "ru": "Скачать CSV", "kk": "CSV жүктеу"},
-    "hist.delete": {"en": "Delete a transaction", "ru": "Удалить операцию", "kk": "Операцияны жою"},
+    "hist.delete": {"en": "Delete a transaction", "ru": "Удалить операцию", "kk": "Жазбаны жою"},
     "hist.row": {"en": "Row", "ru": "Запись", "kk": "Жазба"},
     "hist.delete_selected": {"en": "Delete selected", "ru": "Удалить выбранное", "kk": "Таңдалғанды жою"},
     "hist.deleted": {"en": "Transaction deleted.", "ru": "Операция удалена.", "kk": "Операция жойылды."},
@@ -297,7 +297,7 @@ TRANSLATIONS.update({
     "mem.member_label": {"en": "Member", "ru": "Участник", "kk": "Мүше"},
     "mem.role": {"en": "Role", "ru": "Роль", "kk": "Рөлі"},
     "mem.save_role": {"en": "Save role", "ru": "Сохранить роль", "kk": "Рөлді сақтау"},
-    "mem.deactivate": {"en": "Deactivate", "ru": "Отключить", "kk": "Өшіру"},
+    "mem.deactivate": {"en": "Deactivate", "ru": "Отключить", "kk": "Шығару"},
     "mem.reactivate": {"en": "Reactivate", "ru": "Включить", "kk": "Қосу"},
     "mem.role_updated": {"en": "Role for {name} updated.", "ru": "Роль для {name} обновлена.", "kk": "{name} рөлі жаңартылды."},
     "mem.updated": {"en": "{name} updated.", "ru": "{name}: данные обновлены.", "kk": "{name} жаңартылды."},
@@ -399,6 +399,46 @@ TRANSLATIONS.update({
     "search.active": {"en": "active", "ru": "активна", "kk": "белсенді"},
     "search.archived": {"en": "archived", "ru": "в архиве", "kk": "мұрағатта"},
     "search.no_limit": {"en": "no limit", "ru": "без лимита", "kk": "шектеусіз"},
+})
+
+# Default category names are data, not interface: the family may rename them.
+# For the twelve names the application creates itself we still show a translation,
+# so a Kazakh interface does not look half-finished. Custom names pass through.
+CATEGORY_NAMES = {
+    "Food": {"ru": "Еда", "kk": "Азық-түлік"},
+    "Housing & utilities": {"ru": "Жильё и коммунальные услуги", "kk": "Тұрғын үй және коммуналдық қызметтер"},
+    "Education": {"ru": "Образование", "kk": "Білім"},
+    "Shopping": {"ru": "Покупки", "kk": "Сатып алу"},
+    "Entertainment": {"ru": "Развлечения", "kk": "Ойын-сауық"},
+    "Transport": {"ru": "Транспорт", "kk": "Көлік"},
+    "Health": {"ru": "Здоровье", "kk": "Денсаулық"},
+    "Other": {"ru": "Прочее", "kk": "Басқа"},
+    "Salary": {"ru": "Зарплата", "kk": "Жалақы"},
+    "Freelance": {"ru": "Фриланс", "kk": "Фриланс"},
+    "Gift": {"ru": "Подарок", "kk": "Сыйлық"},
+    "Other income": {"ru": "Прочие доходы", "kk": "Басқа кіріс"},
+}
+
+
+def category_label(name: str, language: str = DEFAULT_LANGUAGE) -> str:
+    """Display name for a category; unknown names stay exactly as the family typed them."""
+    entry = CATEGORY_NAMES.get(name)
+    if not entry:
+        return name
+    return entry.get(language) or name
+
+
+TRANSLATIONS.update({
+    "add.allow_duplicate": {
+        "en": "Save anyway (this is really a second purchase)",
+        "ru": "Всё равно сохранить (это правда вторая покупка)",
+        "kk": "Бәрібір сақтау (бұл шынымен екінші сатып алу)",
+    },
+    "add.duplicate_warning": {
+        "en": "This looks like a duplicate: the same amount, category and date was saved earlier.",
+        "ru": "Похоже на дубль: такая же сумма, категория и дата уже сохранены ранее.",
+        "kk": "Бұл қайталауға ұқсайды: дәл осындай сома, санат және күн бұрын сақталған",
+    },
 })
 
 def t(key: str, language: str = DEFAULT_LANGUAGE, **params: Any) -> str:
