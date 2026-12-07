@@ -60,6 +60,11 @@ NAV_ITEMS = [
     "Family members",
     "Audit log",
 ]
+
+# Screens that only the family admin may open. The service layer checks the role
+# again on every action, so this list only keeps the menu honest.
+ADMIN_PAGES = {"Categories & budgets", "Family members", "Audit log"}
+
 NAV_KEYS = {
     "Dashboard": "nav.dashboard",
     "Add transaction": "nav.add",
@@ -363,7 +368,9 @@ def render_sidebar(svc: BudgetService, db: Database, user: dict[str, Any]) -> st
         role_label = tr("shell.admin") if user["role"] == "admin" else tr("shell.member")
         st.caption(f"{role_label} · {html.escape(family['name'])}")
 
-        visible = [item for item in NAV_ITEMS if item != "Audit log" or user["role"] == "admin"]
+        # Admin-only screens are not shown to members at all. The server still
+        # checks the role on every action, so hiding the menu is only cosmetic.
+        visible = [item for item in NAV_ITEMS if item not in ADMIN_PAGES or user["role"] == "admin"]
         page_labels = {tr(NAV_KEYS[item]): item for item in visible}
         page_label = st.radio(
             "Navigation", list(page_labels), key="page_label", label_visibility="collapsed"
